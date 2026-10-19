@@ -1,44 +1,172 @@
-const {JSDOM}=require('jsdom');const {Readability}=require('@mozilla/readability');const Parser=require('rss-parser');const dns=require('node:dns/promises');
-const {id,clean,publicUrl}=require('./core.cjs');
-const parser=new Parser();
-function privateIp(a){return a.includes(':')?/^(::|fc|fd|fe80)/i.test(a):/^(0\.|127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);}
-async function readUrl(raw,signal) {
-  let url=publicUrl(raw);
-  for(let step=0;step<5;step++){
-    const addresses=await dns.lookup(new URL(url).hostname,{all:true});if(addresses.some(x=>privateIp(x.address)))throw Error('不读取本地或内网地址');
-    const response=await fetch(url,{redirect:'manual',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),headers:{'User-Agent':'PersonalAssistant/0.1 (+local personal reader)','Accept':'text/html,application/rss+xml,application/xml,text/plain'}});
-    if(response.status>=300&&response.status<400){url=publicUrl(new URL(response.headers.get('location'),url).href);continue;}
-    if(!response.ok)throw Error(`来源返回HTTP ${response.status}，可能需要登录或当前不可读取`);
-    const type=response.headers.get('content-type')||'';if(!/text|xml|json|html/.test(type))throw Error('当前链接不是可读取的正文或字幕');
-    const reader=response.body.getReader();let length=0;const chunks=[];
-    try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>3_000_000)throw Error('来源内容超过3MB读取限制');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
-    return {text:Buffer.concat(chunks).toString('utf8'),url,type};
-  }throw Error('来源重定向次数过多');
+const { JSDOM } = require('jsdom');
+const { Readability } = require('@mozilla/readability');
+const Parser = require('rss-parser');
+const dns = require('node:dns/promises');
+const { id, clean, publicUrl } = require('./core.cjs');
+const parser = new Parser();
+function privateIp(a) {
+  return a.includes(':')
+    ? /^(::|fc|fd|fe80)/i.test(a)
+    : /^(0\.|127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);
 }
-function textFromHtml(html,url){const doc=new JSDOM(html,{url});try{const article=new Readability(doc.window.document).parse();return {title:clean(article?.title||doc.window.document.title,300),body:clean(article?.textContent||doc.window.document.body?.textContent,50000)};}finally{doc.window.close();}}
-function normalizeItem(x,source) {
-  let url;try{url=publicUrl(x.url||x.link);const u=new URL(url);for(const k of [...u.searchParams.keys()])if(/^(utm_|spm|from|share_)/.test(k))u.searchParams.delete(k);u.hash='';url=u.href;}catch{return null;}
-  const title=clean(x.title,300);if(!title)return null;
-  const body=clean(x.content||x.body,50000);return {id:id(),title,url,sourceId:source.id,source:source.name,category:source.category||'探索',publishedAt:x.date||x.isoDate||x.pubDate||null,fetchedAt:new Date().toISOString(),body,preview:clean(x.summary||x.snippet||x.contentSnippet,600),basis:body?'网页正文':'仅元数据',isVideo:!!x.isVideo||/bilibili.com\/video|douyin.com\/video|youtube.com\/watch|youtu.be\//.test(url),duration:x.duration||null,status:body?'read':'link',saved:false,hidden:false};
-}
-async function discover(source,ai,hasKey,signal) {
-  if(source.type==='rss'){
-    const page=await readUrl(source.url,signal);if(/<!DOCTYPE|<!ENTITY/i.test(page.text))throw Error('订阅源包含不支持的实体声明');
-    const feed=await parser.parseString(page.text);return feed.items.slice(0,12).map(x=>normalizeItem({...x,content:x['content:encoded']||x.content||x.contentSnippet},source)).filter(Boolean).map(x=>({...x,body:textFromHtml(x.body,x.url).body,basis:'RSS原文片段'}));
+async function readUrl(raw, signal) {
+  let url = publicUrl(raw);
+  for (let step = 0; step < 5; step++) {
+    const addresses = await dns.lookup(new URL(url).hostname, { all: true });
+    if (addresses.some((x) => privateIp(x.address))) throw Error('不读取本地或内网地址');
+    const response = await fetch(url, {
+      redirect: 'manual',
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+        : AbortSignal.timeout(20000),
+      headers: {
+        'User-Agent': 'PersonalAssistant/0.1 (+local personal reader)',
+        Accept: 'text/html,application/rss+xml,application/xml,text/plain',
+      },
+    });
+    if (response.status >= 300 && response.status < 400) {
+      url = publicUrl(new URL(response.headers.get('location'), url).href);
+      continue;
+    }
+    if (!response.ok) throw Error(`来源返回HTTP ${response.status}，可能需要登录或当前不可读取`);
+    const type = response.headers.get('content-type') || '';
+    if (!/text|xml|json|html/.test(type)) throw Error('当前链接不是可读取的正文或字幕');
+    const reader = response.body.getReader();
+    let length = 0;
+    const chunks = [];
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.length;
+        if (length > 3_000_000) throw Error('来源内容超过3MB读取限制');
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    return { text: Buffer.concat(chunks).toString('utf8'), url, type };
   }
-  if(!hasKey)throw Error('待配置DeepSeek，搜索尚未运行');
-  const since=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
-  const result=await ai.search(`${source.query||source.name} ${source.domain?'site:'+source.domain:''} after:${since}`.slice(0,128),signal);
-  return (result.results||[]).map(x=>normalizeItem(x,source)).filter(Boolean);
+  throw Error('来源重定向次数过多');
 }
-function chooseBrief(items,settings) {
-  const unique=[],seen=new Set();
-  for(const item of items){if(seen.has(item.url)||seen.has(item.title)||item.hidden)continue;seen.add(item.url);seen.add(item.title);let host;try{host=new URL(item.url).hostname;}catch{continue;}
-    if(settings.blockedDomains.some(d=>host===d||host.endsWith('.'+d))||settings.blockedTopics.some(t=>(item.title+' '+item.preview).includes(t)))continue;unique.push(item);}
-  const selected=[];const take=(i)=>{if(i&&!selected.includes(i)&&selected.length<settings.briefCount&&(!i.isVideo||selected.filter(x=>x.isVideo).length<settings.videoCount))selected.push(i);};
-  for(const v of unique.filter(x=>x.isVideo).slice(0,settings.videoCount))take(v);
-  for(const category of ['求职','专业','国内外','游戏','学习'])take(unique.find(x=>x.category===category));
-  for(const i of unique){if(selected.length>=settings.briefCount)break;if(i.isVideo&&selected.filter(x=>x.isVideo).length>=settings.videoCount)continue;take(i);}
-  const exploration=selected.filter(x=>!['专业','求职'].includes(x.category)).slice(-settings.exploreCount);return selected.slice(0,settings.briefCount).map(x=>({...x,explore:exploration.includes(x)}));
+function textFromHtml(html, url) {
+  const doc = new JSDOM(html, { url });
+  try {
+    const article = new Readability(doc.window.document).parse();
+    return {
+      title: clean(article?.title || doc.window.document.title, 300),
+      body: clean(article?.textContent || doc.window.document.body?.textContent, 50000),
+    };
+  } finally {
+    doc.window.close();
+  }
 }
-module.exports={readUrl,textFromHtml,normalizeItem,discover,chooseBrief,privateIp};
+function normalizeItem(x, source) {
+  let url;
+  try {
+    url = publicUrl(x.url || x.link);
+    const u = new URL(url);
+    for (const k of [...u.searchParams.keys()])
+      if (/^(utm_|spm|from|share_)/.test(k)) u.searchParams.delete(k);
+    u.hash = '';
+    url = u.href;
+  } catch {
+    return null;
+  }
+  const title = clean(x.title, 300);
+  if (!title) return null;
+  const body = clean(x.content || x.body, 50000);
+  return {
+    id: id(),
+    title,
+    url,
+    sourceId: source.id,
+    source: source.name,
+    category: source.category || '探索',
+    publishedAt: x.date || x.isoDate || x.pubDate || null,
+    fetchedAt: new Date().toISOString(),
+    body,
+    preview: clean(x.summary || x.snippet || x.contentSnippet, 600),
+    basis: body ? '网页正文' : '仅元数据',
+    isVideo:
+      !!x.isVideo ||
+      /bilibili.com\/video|douyin.com\/video|youtube.com\/watch|youtu.be\//.test(url),
+    duration: x.duration || null,
+    status: body ? 'read' : 'link',
+    saved: false,
+    hidden: false,
+  };
+}
+async function discover(source, ai, hasKey, signal) {
+  if (source.type === 'rss') {
+    const page = await readUrl(source.url, signal);
+    if (/<!DOCTYPE|<!ENTITY/i.test(page.text)) throw Error('订阅源包含不支持的实体声明');
+    const feed = await parser.parseString(page.text);
+    return feed.items
+      .slice(0, 12)
+      .map((x) =>
+        normalizeItem(
+          { ...x, content: x['content:encoded'] || x.content || x.contentSnippet },
+          source,
+        ),
+      )
+      .filter(Boolean)
+      .map((x) => ({ ...x, body: textFromHtml(x.body, x.url).body, basis: 'RSS原文片段' }));
+  }
+  if (!hasKey) throw Error('待配置DeepSeek，搜索尚未运行');
+  const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const result = await ai.search(
+    `${source.query || source.name} ${source.domain ? 'site:' + source.domain : ''} after:${since}`.slice(
+      0,
+      128,
+    ),
+    signal,
+  );
+  return (result.results || []).map((x) => normalizeItem(x, source)).filter(Boolean);
+}
+function chooseBrief(items, settings) {
+  const unique = [],
+    seen = new Set();
+  for (const item of items) {
+    if (seen.has(item.url) || seen.has(item.title) || item.hidden) continue;
+    seen.add(item.url);
+    seen.add(item.title);
+    let host;
+    try {
+      host = new URL(item.url).hostname;
+    } catch {
+      continue;
+    }
+    if (
+      settings.blockedDomains.some((d) => host === d || host.endsWith('.' + d)) ||
+      settings.blockedTopics.some((t) => (item.title + ' ' + item.preview).includes(t))
+    )
+      continue;
+    unique.push(item);
+  }
+  const selected = [];
+  const take = (i) => {
+    if (
+      i &&
+      !selected.includes(i) &&
+      selected.length < settings.briefCount &&
+      (!i.isVideo || selected.filter((x) => x.isVideo).length < settings.videoCount)
+    )
+      selected.push(i);
+  };
+  for (const v of unique.filter((x) => x.isVideo).slice(0, settings.videoCount)) take(v);
+  for (const category of ['求职', '专业', '国内外', '游戏', '学习'])
+    take(unique.find((x) => x.category === category));
+  for (const i of unique) {
+    if (selected.length >= settings.briefCount) break;
+    if (i.isVideo && selected.filter((x) => x.isVideo).length >= settings.videoCount) continue;
+    take(i);
+  }
+  const exploration = selected
+    .filter((x) => !['专业', '求职'].includes(x.category))
+    .slice(-settings.exploreCount);
+  return selected
+    .slice(0, settings.briefCount)
+    .map((x) => ({ ...x, explore: exploration.includes(x) }));
+}
+module.exports = { readUrl, textFromHtml, normalizeItem, discover, chooseBrief, privateIp };

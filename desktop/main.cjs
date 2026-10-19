@@ -1,60 +1,441 @@
-const {app,BrowserWindow,ipcMain,dialog,shell,safeStorage,session,protocol,net,nativeImage}=require('electron');
-const fs=require('node:fs');const fsp=require('node:fs/promises');const path=require('node:path');const {pathToFileURL}=require('node:url');const crypto=require('node:crypto');
-const {Store}=require('./store.cjs');const {AI}=require('./ai.cjs');const {Service}=require('./service.cjs');const {Media}=require('./media.cjs');const {day,id,publicUrl,safeRestore}=require('./core.cjs');const {readDocument,scanProject}=require('./files.cjs');
-protocol.registerSchemesAsPrivileged([{scheme:'assistant',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
-if(process.env.ASSISTANT_DATA_DIR)app.setPath('userData',path.resolve(process.env.ASSISTANT_DATA_DIR));
-let win,store,service,key='',media;const browsers=new Map();const notify=m=>{if(win&&!win.isDestroyed())win.webContents.send('assistant:changed',m);};
-if(!app.requestSingleInstanceLock()){app.quit();}else app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.show();win.focus();}});
-const sourceSession=(source)=>session.fromPartition(`persist:source-${source.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,70)}`);
-function harden(ses){ses.setPermissionRequestHandler((_,permission,callback)=>callback(false));ses.on('will-download',event=>event.preventDefault());}
-async function cookiesFor(url){const host=new URL(url).hostname;const source=store.state.sources.find(s=>s.domain&&(host===s.domain||host.endsWith('.'+s.domain)));if(!source)return '';const cookies=await sourceSession(source).cookies.get({url});return '# Netscape HTTP Cookie File\n'+cookies.map(c=>`${c.domain}\t${c.domain.startsWith('.')?'TRUE':'FALSE'}\t${c.path}\t${c.secure?'TRUE':'FALSE'}\t${Math.floor(c.expirationDate||Date.now()/1000+3600)}\t${c.name}\t${c.value}`).join('\n');}
-function getSource(sourceId){const s=store.state.sources.find(x=>x.id===sourceId);if(!s)throw Error('来源不存在');return s;}
-async function loginSource(sourceId){const source=getSource(sourceId);const url=publicUrl(source.url||`https://${source.domain}`);let browser=browsers.get(sourceId);if(browser&&!browser.isDestroyed()){browser.show();return {ok:true};}
-  const ses=sourceSession(source);harden(ses);browser=new BrowserWindow({width:1140,height:820,title:`${source.name} · 登录与浏览`,autoHideMenuBar:true,webPreferences:{session:ses,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});browsers.set(sourceId,browser);browser.webContents.setWindowOpenHandler(({url})=>{try{browser.loadURL(publicUrl(url));}catch{}return {action:'deny'};});browser.webContents.on('will-navigate',(e,url)=>{try{publicUrl(url);}catch{e.preventDefault();}});await browser.loadURL(url);return {ok:true};
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  shell,
+  safeStorage,
+  session,
+  protocol,
+  net,
+  nativeImage,
+} = require('electron');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const crypto = require('node:crypto');
+const { Store } = require('./store.cjs');
+const { AI } = require('./ai.cjs');
+const { Service } = require('./service.cjs');
+const { Media } = require('./media.cjs');
+const { day, id, publicUrl, safeRestore } = require('./core.cjs');
+const { readDocument, scanProject } = require('./files.cjs');
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'assistant', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+if (process.env.ASSISTANT_DATA_DIR)
+  app.setPath('userData', path.resolve(process.env.ASSISTANT_DATA_DIR));
+let win,
+  store,
+  service,
+  key = '',
+  media;
+const browsers = new Map();
+const notify = (m) => {
+  if (win && !win.isDestroyed()) win.webContents.send('assistant:changed', m);
+};
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else
+  app.on('second-instance', () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+  });
+const sourceSession = (source) =>
+  session.fromPartition(`persist:source-${source.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 70)}`);
+function harden(ses) {
+  ses.setPermissionRequestHandler((_, permission, callback) => callback(false));
+  ses.on('will-download', (event) => event.preventDefault());
 }
-async function captureSource(sourceId){const source=getSource(sourceId),browser=browsers.get(sourceId);if(!browser||browser.isDestroyed())throw Error('请先打开来源窗口并进入要保存的页面');const url=publicUrl(browser.webContents.getURL());const value=await browser.webContents.executeJavaScript(`({title:document.title,body:(document.querySelector('article')||document.querySelector('main')||document.body).innerText.slice(0,50000)})`);const entry={id:id(),sourceId,source:source.name,url,title:String(value.title).slice(0,300),body:String(value.body).slice(0,50000),basis:'已登录页面可见文字，视频音画未读取',status:'read',isVideo:/bilibili.com\/video|douyin.com\/video/.test(url),category:source.category,fetchedAt:new Date().toISOString(),saved:false};if(entry.isVideo){entry.preview=entry.body.slice(0,3000);entry.body='';entry.status='link';entry.basis='仅页面元数据，视频内容待分析';}store.state.contents.unshift(entry);return service.changed();}
-async function installMedia(){const target=path.join(store.folder,'tools');await fsp.mkdir(target,{recursive:true});const base='https://github.com/yt-dlp/yt-dlp/releases/latest/download/';const sums=await fetch(base+'SHA2-256SUMS',{signal:AbortSignal.timeout(30000)});if(!sums.ok)throw Error('无法获取媒体组件校验文件');const text=await sums.text();const expected=text.split('\n').find(x=>/\s+\*?yt-dlp\.exe\r?$/.test(x))?.split(/\s+/)[0];if(!/^[a-f0-9]{64}$/i.test(expected||''))throw Error('校验文件中没有有效的Windows组件校验值');const r=await fetch(base+'yt-dlp.exe',{signal:AbortSignal.timeout(180000)});if(!r.ok)throw Error('媒体组件下载失败');const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>80_000_000)throw Error('媒体组件大小异常');const actual=crypto.createHash('sha256').update(bytes).digest('hex');if(actual!==expected)throw Error('媒体组件校验失败，未安装');await fsp.writeFile(path.join(target,'yt-dlp.exe'),bytes);return {ok:true,hash:actual};}
-async function desktopAction(name,p){
-  switch(name){
-    case 'system.info':return {keyConfigured:!!key,mediaInstalled:fs.existsSync(path.join(store.folder,'tools','yt-dlp.exe'))||fs.existsSync(path.join(media.vendor,'yt-dlp.exe')),dataDir:store.folder,version:app.getVersion(),platform:process.platform};
-    case 'key.save':{const value=String(p.key||'').trim();if(value&&!/^sk-[\w-]{10,300}$/.test(value))throw Error('API Key格式不正确');if(value&&!safeStorage.isEncryptionAvailable())throw Error('Windows加密不可用，未保存密钥');const file=path.join(store.folder,'api-key.bin');if(value)fs.writeFileSync(file,safeStorage.encryptString(value));else if(fs.existsSync(file))fs.unlinkSync(file);key=value;return {keyConfigured:!!key};}
-    case 'key.test':{await service.ai.json('API连接测试','返回JSON {"ok":true}。',{maxTokens:20});return {ok:true};}
-    case 'external.open':await shell.openExternal(publicUrl(p.url));return {ok:true};
-    case 'source.login':return loginSource(p.id);
-    case 'source.capture':return captureSource(p.id);
-    case 'media.install':return installMedia();
-    case 'media.transcribe':return media.voice(p.bytes);
-    case 'file.document':{const result=await dialog.showOpenDialog(win,{title:'选择简历或字幕文档',properties:['openFile'],filters:[{name:'可读取文档',extensions:['pdf','docx','txt','md','srt','vtt','json']}]});if(result.canceled)return null;const doc=await readDocument(result.filePaths[0]);if(p.kind==='subtitle')return doc;const resume={id:id(),...doc,version:String(p.version||`v${store.state.resumes.length+1}`).slice(0,40),createdAt:new Date().toISOString()};store.state.resumes.push(resume);service.changed();return resume;}
-    case 'file.project':{const result=await dialog.showOpenDialog(win,{title:'选择只读分析的项目目录',properties:['openDirectory']});if(result.canceled)return null;const project={id:id(),...await scanProject(result.filePaths[0])};store.state.projects.push(project);service.changed();return project;}
-    case 'file.screenshot':{const result=await dialog.showOpenDialog(win,{title:'选择招聘通知截图',properties:['openFile'],filters:[{name:'图片',extensions:['png','jpg','jpeg','webp']}]});if(result.canceled)return null;const file=result.filePaths[0];if(fs.statSync(file).size>15_000_000)throw Error('图片超过15MB');let img=nativeImage.createFromPath(file);if(img.isEmpty())throw Error('图片无法读取');const size=img.getSize();if(size.width>1280||size.height>1280){const ratio=Math.min(1280/size.width,1280/size.height);img=img.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio))});}return {name:path.basename(file),image:`data:image/jpeg;base64,${img.toJPEG(78).toString('base64')}`};}
-    case 'data.export':{const r=await dialog.showSaveDialog(win,{title:'导出本地数据备份（不含密钥和登录信息）',defaultPath:`个人助手备份-${day()}.json`,filters:[{name:'JSON备份',extensions:['json']}]});if(r.canceled)return null;fs.writeFileSync(r.filePath,JSON.stringify({schemaVersion:1,...store.state,exportedAt:new Date().toISOString()},null,2),'utf8');return {ok:true};}
-    case 'data.import':{if(service.controllers.size)throw Error('请先取消正在运行的更新再恢复');const r=await dialog.showOpenDialog(win,{title:'从备份恢复本地资料',properties:['openFile'],filters:[{name:'JSON备份',extensions:['json']}]});if(r.canceled)return null;const file=r.filePaths[0];if(fs.statSync(file).size>30_000_000)throw Error('备份超过30MB');const restored=safeRestore(JSON.parse(fs.readFileSync(file,'utf8')));const confirm=await dialog.showMessageBox(win,{type:'question',buttons:['取消','恢复备份'],defaultId:0,cancelId:0,message:'恢复将替换当前资料、任务和求职记录。',detail:'当前数据库会保留自动备份；密钥、登录状态与本月费用账本不会被覆盖。'});if(confirm.response!==1)return null;fs.copyFileSync(store.file,path.join(store.folder,'before-restore-'+Date.now()+'.sqlite'));store.state=restored;return service.changed();}
-    default:return service.action(name,p);
+async function cookiesFor(url) {
+  const host = new URL(url).hostname;
+  const source = store.state.sources.find(
+    (s) => s.domain && (host === s.domain || host.endsWith('.' + s.domain)),
+  );
+  if (!source) return '';
+  const cookies = await sourceSession(source).cookies.get({ url });
+  return (
+    '# Netscape HTTP Cookie File\n' +
+    cookies
+      .map(
+        (c) =>
+          `${c.domain}\t${c.domain.startsWith('.') ? 'TRUE' : 'FALSE'}\t${c.path}\t${c.secure ? 'TRUE' : 'FALSE'}\t${Math.floor(c.expirationDate || Date.now() / 1000 + 3600)}\t${c.name}\t${c.value}`,
+      )
+      .join('\n')
+  );
+}
+function getSource(sourceId) {
+  const s = store.state.sources.find((x) => x.id === sourceId);
+  if (!s) throw Error('来源不存在');
+  return s;
+}
+async function loginSource(sourceId) {
+  const source = getSource(sourceId);
+  const url = publicUrl(source.url || `https://${source.domain}`);
+  let browser = browsers.get(sourceId);
+  if (browser && !browser.isDestroyed()) {
+    browser.show();
+    return { ok: true };
+  }
+  const ses = sourceSession(source);
+  harden(ses);
+  browser = new BrowserWindow({
+    width: 1140,
+    height: 820,
+    title: `${source.name} · 登录与浏览`,
+    autoHideMenuBar: true,
+    webPreferences: {
+      session: ses,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+  browsers.set(sourceId, browser);
+  browser.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      browser.loadURL(publicUrl(url));
+    } catch {}
+    return { action: 'deny' };
+  });
+  browser.webContents.on('will-navigate', (e, url) => {
+    try {
+      publicUrl(url);
+    } catch {
+      e.preventDefault();
+    }
+  });
+  await browser.loadURL(url);
+  return { ok: true };
+}
+async function captureSource(sourceId) {
+  const source = getSource(sourceId),
+    browser = browsers.get(sourceId);
+  if (!browser || browser.isDestroyed()) throw Error('请先打开来源窗口并进入要保存的页面');
+  const url = publicUrl(browser.webContents.getURL());
+  const value = await browser.webContents.executeJavaScript(
+    `({title:document.title,body:(document.querySelector('article')||document.querySelector('main')||document.body).innerText.slice(0,50000)})`,
+  );
+  const entry = {
+    id: id(),
+    sourceId,
+    source: source.name,
+    url,
+    title: String(value.title).slice(0, 300),
+    body: String(value.body).slice(0, 50000),
+    basis: '已登录页面可见文字，视频音画未读取',
+    status: 'read',
+    isVideo: /bilibili.com\/video|douyin.com\/video/.test(url),
+    category: source.category,
+    fetchedAt: new Date().toISOString(),
+    saved: false,
+  };
+  if (entry.isVideo) {
+    entry.preview = entry.body.slice(0, 3000);
+    entry.body = '';
+    entry.status = 'link';
+    entry.basis = '仅页面元数据，视频内容待分析';
+  }
+  store.state.contents.unshift(entry);
+  return service.changed();
+}
+async function installMedia() {
+  const target = path.join(store.folder, 'tools');
+  await fsp.mkdir(target, { recursive: true });
+  const base = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/';
+  const sums = await fetch(base + 'SHA2-256SUMS', { signal: AbortSignal.timeout(30000) });
+  if (!sums.ok) throw Error('无法获取媒体组件校验文件');
+  const text = await sums.text();
+  const expected = text
+    .split('\n')
+    .find((x) => /\s+\*?yt-dlp\.exe\r?$/.test(x))
+    ?.split(/\s+/)[0];
+  if (!/^[a-f0-9]{64}$/i.test(expected || '')) throw Error('校验文件中没有有效的Windows组件校验值');
+  const r = await fetch(base + 'yt-dlp.exe', { signal: AbortSignal.timeout(180000) });
+  if (!r.ok) throw Error('媒体组件下载失败');
+  const bytes = Buffer.from(await r.arrayBuffer());
+  if (bytes.length > 80_000_000) throw Error('媒体组件大小异常');
+  const actual = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (actual !== expected) throw Error('媒体组件校验失败，未安装');
+  await fsp.writeFile(path.join(target, 'yt-dlp.exe'), bytes);
+  return { ok: true, hash: actual };
+}
+async function desktopAction(name, p) {
+  switch (name) {
+    case 'system.info':
+      return {
+        keyConfigured: !!key,
+        mediaInstalled:
+          fs.existsSync(path.join(store.folder, 'tools', 'yt-dlp.exe')) ||
+          fs.existsSync(path.join(media.vendor, 'yt-dlp.exe')),
+        dataDir: store.folder,
+        version: app.getVersion(),
+        platform: process.platform,
+      };
+    case 'key.save': {
+      const value = String(p.key || '').trim();
+      if (value && !/^sk-[\w-]{10,300}$/.test(value)) throw Error('API Key格式不正确');
+      if (value && !safeStorage.isEncryptionAvailable())
+        throw Error('Windows加密不可用，未保存密钥');
+      const file = path.join(store.folder, 'api-key.bin');
+      if (value) fs.writeFileSync(file, safeStorage.encryptString(value));
+      else if (fs.existsSync(file)) fs.unlinkSync(file);
+      key = value;
+      return { keyConfigured: !!key };
+    }
+    case 'key.test': {
+      await service.ai.json('API连接测试', '返回JSON {"ok":true}。', { maxTokens: 20 });
+      return { ok: true };
+    }
+    case 'external.open':
+      await shell.openExternal(publicUrl(p.url));
+      return { ok: true };
+    case 'source.login':
+      return loginSource(p.id);
+    case 'source.capture':
+      return captureSource(p.id);
+    case 'media.install':
+      return installMedia();
+    case 'media.transcribe':
+      return media.voice(p.bytes);
+    case 'file.document': {
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择简历或字幕文档',
+        properties: ['openFile'],
+        filters: [
+          { name: '可读取文档', extensions: ['pdf', 'docx', 'txt', 'md', 'srt', 'vtt', 'json'] },
+        ],
+      });
+      if (result.canceled) return null;
+      const doc = await readDocument(result.filePaths[0]);
+      if (p.kind === 'subtitle') return doc;
+      const resume = {
+        id: id(),
+        ...doc,
+        version: String(p.version || `v${store.state.resumes.length + 1}`).slice(0, 40),
+        createdAt: new Date().toISOString(),
+      };
+      store.state.resumes.push(resume);
+      service.changed();
+      return resume;
+    }
+    case 'file.project': {
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择只读分析的项目目录',
+        properties: ['openDirectory'],
+      });
+      if (result.canceled) return null;
+      const project = { id: id(), ...(await scanProject(result.filePaths[0])) };
+      store.state.projects.push(project);
+      service.changed();
+      return project;
+    }
+    case 'file.screenshot': {
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择招聘通知截图',
+        properties: ['openFile'],
+        filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      });
+      if (result.canceled) return null;
+      const file = result.filePaths[0];
+      if (fs.statSync(file).size > 15_000_000) throw Error('图片超过15MB');
+      let img = nativeImage.createFromPath(file);
+      if (img.isEmpty()) throw Error('图片无法读取');
+      const size = img.getSize();
+      if (size.width > 1280 || size.height > 1280) {
+        const ratio = Math.min(1280 / size.width, 1280 / size.height);
+        img = img.resize({
+          width: Math.max(1, Math.round(size.width * ratio)),
+          height: Math.max(1, Math.round(size.height * ratio)),
+        });
+      }
+      return {
+        name: path.basename(file),
+        image: `data:image/jpeg;base64,${img.toJPEG(78).toString('base64')}`,
+      };
+    }
+    case 'data.export': {
+      const r = await dialog.showSaveDialog(win, {
+        title: '导出本地数据备份（不含密钥和登录信息）',
+        defaultPath: `个人助手备份-${day()}.json`,
+        filters: [{ name: 'JSON备份', extensions: ['json'] }],
+      });
+      if (r.canceled) return null;
+      fs.writeFileSync(
+        r.filePath,
+        JSON.stringify(
+          { schemaVersion: 1, ...store.state, exportedAt: new Date().toISOString() },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      return { ok: true };
+    }
+    case 'data.import': {
+      if (service.controllers.size) throw Error('请先取消正在运行的更新再恢复');
+      const r = await dialog.showOpenDialog(win, {
+        title: '从备份恢复本地资料',
+        properties: ['openFile'],
+        filters: [{ name: 'JSON备份', extensions: ['json'] }],
+      });
+      if (r.canceled) return null;
+      const file = r.filePaths[0];
+      if (fs.statSync(file).size > 30_000_000) throw Error('备份超过30MB');
+      const restored = safeRestore(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const confirm = await dialog.showMessageBox(win, {
+        type: 'question',
+        buttons: ['取消', '恢复备份'],
+        defaultId: 0,
+        cancelId: 0,
+        message: '恢复将替换当前资料、任务和求职记录。',
+        detail: '当前数据库会保留自动备份；密钥、登录状态与本月费用账本不会被覆盖。',
+      });
+      if (confirm.response !== 1) return null;
+      fs.copyFileSync(
+        store.file,
+        path.join(store.folder, 'before-restore-' + Date.now() + '.sqlite'),
+      );
+      store.state = restored;
+      return service.changed();
+    }
+    default:
+      return service.action(name, p);
   }
 }
-app.whenReady().then(async()=>{
-  app.setAppUserModelId('local.personal.assistant');globalThis.fetch=net.fetch.bind(net);store=await Store.open(app.getPath('userData'));const keyfile=path.join(store.folder,'api-key.bin');try{if(fs.existsSync(keyfile))key=safeStorage.decryptString(fs.readFileSync(keyfile));}catch{key='';}
-  const ai=new AI(store,()=>key);media=new Media(store,{vendor:app.isPackaged?path.join(process.resourcesPath,'media-tools'):path.resolve(__dirname,'../vendor'),cookies:cookiesFor,notify});await media.cleanup();service=new Service(store,ai,notify,media);
-  const root=path.resolve(__dirname,'../dist');protocol.handle('assistant',request=>{const relative=decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '')||'index.html';const file=path.resolve(root,relative);if(file!==root&&!file.startsWith(root+path.sep))return new Response('Forbidden',{status:403});return net.fetch(pathToFileURL(file).href);});
-  const localSession=session.defaultSession;localSession.setPermissionRequestHandler((wc,permission,callback)=>callback(permission==='media'&&wc===win?.webContents));
-  win=new BrowserWindow({show:!process.argv.includes('--smoke'),width:1512,height:970,minWidth:980,minHeight:680,title:'个人助手',icon:path.join(__dirname,'assets/icon.png'),backgroundColor:'#111315',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
-  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith('assistant://app/'))e.preventDefault();});
-  ipcMain.handle('assistant:action',async(event,name,payload={})=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('不可信的调用来源');try{return {ok:true,data:await desktopAction(String(name),payload)};}catch(e){return {ok:false,error:String(e.message||e).slice(0,1200)};}});
-  if(process.env.ASSISTANT_DEV_URL==='http://127.0.0.1:5173')await win.loadURL(process.env.ASSISTANT_DEV_URL);else await win.loadURL('assistant://app/');
-  if(process.argv.includes('--smoke')){
-    const folder=path.resolve(store.folder,'smoke-results');fs.mkdirSync(folder,{recursive:true});
-    win.webContents.on('render-process-gone',(_e,details)=>fs.writeFileSync(path.join(folder,'renderer-crash.json'),JSON.stringify(details)));
-    setTimeout(async()=>{try{
-      const diagnostics=await win.webContents.executeJavaScript(`({title:document.title,theme:document.documentElement.dataset.theme,loaded:!!document.querySelector('h1'),text:document.body.innerText.slice(0,1800),width:innerWidth,scrollWidth:document.documentElement.scrollWidth})`);
-      fs.writeFileSync(path.join(folder,'renderer.json'),JSON.stringify(diagnostics,null,2));
-      if(!diagnostics.loaded)throw Error('桌面界面未完成加载');
-      await service.action('settings.save',{theme:'dark',autoRefresh:false});await new Promise(r=>setTimeout(r,400));
-      fs.writeFileSync(path.join(folder,'desktop-dark.png'),(await win.webContents.capturePage()).toPNG());
-      await service.action('settings.save',{theme:'light'});await new Promise(r=>setTimeout(r,700));
-      fs.writeFileSync(path.join(folder,'desktop-light.png'),(await win.webContents.capturePage()).toPNG());
-      if(process.argv.includes('--asr-check')){const started=Date.now();const asr=await media.tempJob(dir=>media.transcribe(process.env.ASSISTANT_AUDIO_FIXTURE,dir,AbortSignal.timeout(540000),'english'));fs.writeFileSync(path.join(folder,'asr.json'),JSON.stringify({seconds:(Date.now()-started)/1000,...asr},null,2));console.log('ASR check passed',asr.text);}
-      console.log('Desktop smoke passed');app.quit();
-    }catch(e){console.error(e);fs.writeFileSync(path.join(folder,'error.txt'),String(e.stack));app.exit(1);}},4000);
-  }
-}).catch(e=>{dialog.showErrorBox('个人助手启动失败',String(e.message));app.quit();});
-app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{for(const controller of service?.controllers.values()||[])controller.abort();});
+app
+  .whenReady()
+  .then(async () => {
+    app.setAppUserModelId('local.personal.assistant');
+    globalThis.fetch = net.fetch.bind(net);
+    store = await Store.open(app.getPath('userData'));
+    const keyfile = path.join(store.folder, 'api-key.bin');
+    try {
+      if (fs.existsSync(keyfile)) key = safeStorage.decryptString(fs.readFileSync(keyfile));
+    } catch {
+      key = '';
+    }
+    const ai = new AI(store, () => key);
+    media = new Media(store, {
+      vendor: app.isPackaged
+        ? path.join(process.resourcesPath, 'media-tools')
+        : path.resolve(__dirname, '../vendor'),
+      cookies: cookiesFor,
+      notify,
+    });
+    await media.cleanup();
+    service = new Service(store, ai, notify, media);
+    const root = path.resolve(__dirname, '../dist');
+    protocol.handle('assistant', (request) => {
+      const relative =
+        decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '') || 'index.html';
+      const file = path.resolve(root, relative);
+      if (file !== root && !file.startsWith(root + path.sep))
+        return new Response('Forbidden', { status: 403 });
+      return net.fetch(pathToFileURL(file).href);
+    });
+    const localSession = session.defaultSession;
+    localSession.setPermissionRequestHandler((wc, permission, callback) =>
+      callback(permission === 'media' && wc === win?.webContents),
+    );
+    win = new BrowserWindow({
+      show: !process.argv.includes('--smoke'),
+      width: 1512,
+      height: 970,
+      minWidth: 980,
+      minHeight: 680,
+      title: '个人助手',
+      icon: path.join(__dirname, 'assets/icon.png'),
+      backgroundColor: '#111315',
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+      },
+    });
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (e, url) => {
+      if (!url.startsWith('assistant://app/')) e.preventDefault();
+    });
+    ipcMain.handle('assistant:action', async (event, name, payload = {}) => {
+      if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
+        throw Error('不可信的调用来源');
+      try {
+        return { ok: true, data: await desktopAction(String(name), payload) };
+      } catch (e) {
+        return { ok: false, error: String(e.message || e).slice(0, 1200) };
+      }
+    });
+    if (process.env.ASSISTANT_DEV_URL === 'http://127.0.0.1:5173')
+      await win.loadURL(process.env.ASSISTANT_DEV_URL);
+    else await win.loadURL('assistant://app/');
+    if (process.argv.includes('--smoke')) {
+      const folder = path.resolve(store.folder, 'smoke-results');
+      fs.mkdirSync(folder, { recursive: true });
+      win.webContents.on('render-process-gone', (_e, details) =>
+        fs.writeFileSync(path.join(folder, 'renderer-crash.json'), JSON.stringify(details)),
+      );
+      setTimeout(async () => {
+        try {
+          const diagnostics = await win.webContents.executeJavaScript(
+            `({title:document.title,theme:document.documentElement.dataset.theme,loaded:!!document.querySelector('h1'),text:document.body.innerText.slice(0,1800),width:innerWidth,scrollWidth:document.documentElement.scrollWidth})`,
+          );
+          fs.writeFileSync(
+            path.join(folder, 'renderer.json'),
+            JSON.stringify(diagnostics, null, 2),
+          );
+          if (!diagnostics.loaded) throw Error('桌面界面未完成加载');
+          await service.action('settings.save', { theme: 'dark', autoRefresh: false });
+          await new Promise((r) => setTimeout(r, 400));
+          fs.writeFileSync(
+            path.join(folder, 'desktop-dark.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await service.action('settings.save', { theme: 'light' });
+          await new Promise((r) => setTimeout(r, 700));
+          fs.writeFileSync(
+            path.join(folder, 'desktop-light.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          if (process.argv.includes('--asr-check')) {
+            const started = Date.now();
+            const asr = await media.tempJob((dir) =>
+              media.transcribe(
+                process.env.ASSISTANT_AUDIO_FIXTURE,
+                dir,
+                AbortSignal.timeout(540000),
+                'english',
+              ),
+            );
+            fs.writeFileSync(
+              path.join(folder, 'asr.json'),
+              JSON.stringify({ seconds: (Date.now() - started) / 1000, ...asr }, null, 2),
+            );
+            console.log('ASR check passed', asr.text);
+          }
+          console.log('Desktop smoke passed');
+          app.quit();
+        } catch (e) {
+          console.error(e);
+          fs.writeFileSync(path.join(folder, 'error.txt'), String(e.stack));
+          app.exit(1);
+        }
+      }, 4000);
+    }
+  })
+  .catch((e) => {
+    dialog.showErrorBox('个人助手启动失败', String(e.message));
+    app.quit();
+  });
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  for (const controller of service?.controllers.values() || []) controller.abort();
+});

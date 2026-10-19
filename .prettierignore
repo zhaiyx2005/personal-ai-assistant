@@ -1,0 +1,9 @@
+node_modules
+dist
+release
+work
+vendor
+outputs
+docs
+package-lock.json
+*.sqlite

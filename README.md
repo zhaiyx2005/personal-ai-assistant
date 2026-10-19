@@ -53,6 +53,26 @@ npm start
 npm run package
 ```
 
+### 代码规范
+
+Prettier 负责格式，ESLint 负责问题检查，两者不重叠（不放格式类规则进 ESLint）。
+
+```text
+npm run format        # 全量格式化
+npm run format:check  # 只检查，不改文件
+npm run lint          # 检查问题
+npm run lint:fix      # 自动修复可修的
+npm run verify        # format:check + lint + test，提交前跑一遍
+```
+
+配置在 `.prettierrc.json`、`.prettierignore`、`eslint.config.mjs`。规则要点：
+
+- `printWidth: 100`、单引号、分号、LF 换行（`.gitattributes` 已统一，避免 CRLF 混入 diff）
+- ESLint 分两套环境：`desktop/**/*.cjs` 与 `tests/**` 走 Node/CommonJS，`src/**` 走 browser + JSX + react-hooks
+- `no-empty` 开了 `allowEmptyCatch`，因为代码里有 `catch {}` 是有意的降级
+- `no-unused-vars` 忽略函数参数，避免压缩下来的辅助函数大面积报错
+- `vendor/*.exe` 与 `outputs/**/*.zip` 不入库，二进制可依 `SHA2-256SUMS` 重新下载
+
 Electron 44.9.0、React 19、Vite 8、electron-builder 26。精确依赖版本由 `package-lock.json` 固定。部分npm版本需要明确批准已声明依赖的安装脚本；Electron新版本可用 `npx install-electron --no` 安装运行库。构建缓存、模型与密钥均不属于源码交付。
 
 参考API：[DeepSeek价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)、[Search / Fetch](https://api-docs.deepseek.com/zh-cn/guides/search/)。按2026-10-19官方高峰价格保守记录，最终费用以服务方为准。
