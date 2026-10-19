@@ -130,7 +130,9 @@ export function BriefPage() {
         <div className={`reader-layout ${current ? 'has-detail' : ''}`}>
           <div className="content-list">
             <div className="list-meta">
-              {items.length} 条内容{brief && ` · ${brief.date}精选 ${ids.length} 条`}
+              {items.length} 条内容
+              {brief &&
+                ` · 深读 ${brief.deep || 0} · 扫一眼 ${Math.max(0, ids.length - (brief.deep || 0))}${brief.skipped ? ` · 略过 ${brief.skipped}` : ''}`}
             </div>
             {items.map((item, i) => (
               <button
@@ -145,10 +147,17 @@ export function BriefPage() {
                     <span>{item.source}</span>
                     <i>·</i>
                     <span>{item.category}</span>
+                    {item.verdict === 'deep' && (
+                      <span className="verdict-label deep">值得深读</span>
+                    )}
+                    {item.verdict === 'skim' && <span className="verdict-label">扫一眼</span>}
+                    {item.gap && <span className="gap-label">{item.gap}</span>}
                     {item.explore && <span className="explore-label">探索</span>}
                   </div>
                   <h3>{item.title}</h3>
-                  <p>{item.summary || item.preview || '正文待读取，当前保留原链接。'}</p>
+                  <p>
+                    {item.delta || item.summary || item.preview || '正文待读取，当前保留原链接。'}
+                  </p>
                   <small>
                     {dateText(item.publishedAt || item.fetchedAt)} ·{' '}
                     {item.status === 'analyzed'
@@ -176,6 +185,20 @@ export function BriefPage() {
                   ` · 视频${current.duration ? ` ${Math.floor(current.duration / 60)}:${String(current.duration % 60).padStart(2, '0')}` : ''}`}
               </div>
               <h2>{current.title}</h2>
+              {(current.verdict === 'deep' || current.gap) && (
+                <div className="detail-labels">
+                  {current.verdict === 'deep' && (
+                    <span className="verdict-label deep">值得深读</span>
+                  )}
+                  {current.gap && <span className="gap-label">补缺口 · {current.gap}</span>}
+                </div>
+              )}
+              {current.delta && (
+                <div className="delta-line">
+                  <strong>与已知的不同</strong>
+                  <span>{current.delta}</span>
+                </div>
+              )}
               <div className="detail-tools">
                 <Button
                   icon={current.saved ? BookmarkCheck : Bookmark}
@@ -233,7 +256,9 @@ export function BriefPage() {
                     </>
                   )}
                   <h3>为什么推荐给你</h3>
-                  <p className="reading-copy">{current.reason || '与当前关注方向相关。'}</p>
+                  <p className="reading-copy">
+                    {current.reason || current.why || '与当前关注方向相关。'}
+                  </p>
                   {current.uncertainties?.length > 0 && (
                     <>
                       <h3>尚不能确定</h3>
@@ -307,14 +332,16 @@ export function BriefPage() {
         </div>
       ) : (
         <Empty
-          title="当前没有可查看的内容"
+          title={brief && !ids.length ? '今天没有值得深读的条目' : '当前没有可查看的内容'}
           action={
             <Button icon={Plus} onClick={() => setImporting(true)}>
               导入一条内容
             </Button>
           }
         >
-          启用来源后可以重新搜集，也可以提供原文、字幕或链接。
+          {brief && !ids.length
+            ? `已看过 ${brief.skipped || 0} 条候选，都不够格。这比塞满十二条更有用 —— 可以去推进缺口，或者过几天再重新搜集。`
+            : '启用来源后可以重新搜集，也可以提供原文、字幕或链接。'}
         </Empty>
       )}
       {importing && (

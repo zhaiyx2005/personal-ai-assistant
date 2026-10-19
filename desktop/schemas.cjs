@@ -9,6 +9,7 @@ const RULES = {
   内容摘要: { summary: 'string', points: 'array', reason: 'string', uncertainties: 'strings' },
   视频知识点: { summary: 'string', points: 'array', reason: 'string', uncertainties: 'strings' },
   每日精选摘要: { items: 'array' },
+  每日筛选: { items: 'array' },
   视频选择: { analyze: 'boolean', reason: 'string' },
   简历对照: { summary: 'string', changes: 'array', questions: 'strings', tasks: 'array' },
   项目岗位改进: { summary: 'string', strengths: 'strings', suggestions: 'array', tasks: 'array' },
@@ -18,7 +19,7 @@ const RULES = {
 };
 const LIST_FIELDS = {
   points: ['text'],
-  items: ['id', 'summary', 'reason'],
+  items: ['id'],
   changes: ['before', 'after', 'reason', 'evidence'],
   suggestions: ['path', 'problem', 'suggestion', 'evidence'],
   matches: ['requirement', 'evidence', 'status'],

@@ -24,7 +24,7 @@ function freshState() {
       inputPrice: 2,
       outputPrice: 8,
       toolPrice: 0.005,
-      asrModel: 'onnx-community/whisper-tiny',
+      asrModel: 'onnx-community/whisper-base',
       asrMirror: 'https://huggingface.co',
       blockedTopics: [],
       blockedDomains: [],
@@ -51,6 +51,18 @@ function freshState() {
     projects: [],
     practices: [],
     weaknesses: [],
+    gaps: [
+      { id: 'context', topic: '上下文工程', level: 'unknown', note: '' },
+      { id: 'rag', topic: 'RAG 检索与切分', level: 'unknown', note: '' },
+      { id: 'eval', topic: 'RAG / Agent 效果评估', level: 'unknown', note: '' },
+      { id: 'orchestration', topic: 'Agent 编排', level: 'unknown', note: '' },
+      { id: 'tools', topic: '工具调用与 MCP', level: 'unknown', note: '' },
+      { id: 'observability', topic: 'Agent 可观测性', level: 'unknown', note: '' },
+      { id: 'cost', topic: '推理成本与延迟优化', level: 'unknown', note: '' },
+      { id: 'finetune', topic: '微调与蒸馏', level: 'unknown', note: '' },
+      { id: 'engineering', topic: '工程规范与测试', level: 'unknown', note: '' },
+      { id: 'deploy', topic: '部署与运维', level: 'unknown', note: '' },
+    ],
     runs: [],
     news: [],
     newsMeta: { day: '', updatedAt: '', errors: [] },
@@ -289,17 +301,18 @@ function videoPolicy(seconds, decision) {
     reason: '10至30分钟，结合标题、简介与可用评论评估',
   };
 }
+const ASR_MODELS = ['onnx-community/whisper-base', 'onnx-community/whisper-tiny'];
 function validateSettings(input, current) {
   const out = { ...current };
   for (const k of ['theme', 'asrModel', 'asrMirror'])
     if (typeof input[k] === 'string') out[k] = clean(input[k], 300);
   out.theme = ['dark', 'light'].includes(out.theme) ? out.theme : 'dark';
-  out.asrModel = 'onnx-community/whisper-tiny';
+  out.asrModel = ASR_MODELS.includes(out.asrModel) ? out.asrModel : ASR_MODELS[0];
   for (const [k, min, max] of [
     ['dailyMinutes', 30, 1440],
     ['monthlyBudget', 0, 10],
     ['urgentDays', 0, 30],
-    ['briefCount', 10, 15],
+    ['briefCount', 1, 30],
     ['videoCount', 2, 3],
     ['exploreCount', 1, 2],
   ])
@@ -370,4 +383,5 @@ module.exports = {
   validateSettings,
   publicUrl,
   safeRestore,
+  ASR_MODELS,
 };

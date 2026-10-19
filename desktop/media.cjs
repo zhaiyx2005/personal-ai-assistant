@@ -44,7 +44,7 @@ class Media {
   }
   async prepareModel(signal) {
     const settings = this.store.state.settings;
-    const repo = 'onnx-community/whisper-tiny';
+    const repo = settings.asrModel;
     const root = path.join(this.store.folder, 'models');
     const files = [
       'config.json',

@@ -10,7 +10,14 @@ const {
   validateSettings,
   publicUrl,
 } = require('./core.cjs');
-const { discover, chooseBrief, readUrl, textFromHtml, discoverNews } = require('./sources.cjs');
+const {
+  discover,
+  chooseBrief,
+  readUrl,
+  textFromHtml,
+  discoverNews,
+  rankCandidates,
+} = require('./sources.cjs');
 class Service {
   constructor(store, ai, notify, media) {
     Object.assign(this, { store, ai, notify, media });
@@ -278,6 +285,17 @@ class Service {
         item.duration = Math.round(duration);
         return this.changed();
       }
+      case 'gap.save': {
+        const list = Array.isArray(p.gaps) ? p.gaps : [];
+        for (const item of list) {
+          const target = this.s.gaps.find((g) => g.id === item?.id);
+          if (!target) continue;
+          if (['unknown', 'none', 'partial', 'have'].includes(item.level))
+            target.level = item.level;
+          if (typeof item.note === 'string') target.note = clean(item.note, 300);
+        }
+        return this.changed();
+      }
       case 'news.refresh':
         return this.refreshNews(!!p.force);
       case 'news.read': {
@@ -474,6 +492,56 @@ class Service {
         throw Error('不支持的操作');
     }
   }
+  async triage(candidates, signal) {
+    const gapEntries = (this.s.gaps || []).filter(
+      (g) => g.level === 'none' || g.level === 'partial',
+    );
+    const gapOptions = gapEntries.slice(0, 8).map((g) => g.topic);
+    const lines = this.ai.gapLines();
+    const recent = this.s.contents.slice(0, 60).map((x) => x.title);
+    const payload = candidates.map((x) => ({
+      id: x.id,
+      title: clean(x.title, 90),
+      source: clean(x.source, 40),
+      category: clean(x.category, 20),
+      preview: clean(x.preview || x.body, 220),
+    }));
+    const result = await this.ai.json(
+      '每日筛选',
+      `从下面 ${payload.length} 条候选里挑出真正值得读的。宁缺勿滥：通常只有 0 到 3 条值得深读，全部判 skip 也是正常结果，不要为了凑数而保留。
+用户是 2027 届 AI 应用开发求职者。当前缺口：
+${lines.join('\n') || '（暂无缺口清单，按 AI 应用开发的通用岗位需要判断）'}
+最近已经推送过的标题，同一件事或明显重复就判 skip：
+${recent.join('\n') || '（无）'}
+verdict 三档：deep 表示值得花二十分钟以上深读并动手；skim 表示知道一下即可；skip 表示不用看。
+gap 只能从这个清单里原样选，或填空字符串：${gapOptions.join('、') || '（无）'}
+delta 写「它跟已知的哪里不一样」，只是重复已知内容就填空字符串。
+why 一句话说明理由，不要复述标题。
+每条候选都必须有结论，不能漏。返回 JSON {items:[{id,verdict,gap,delta,why}]}。`,
+      { signal, maxTokens: 3000 },
+    );
+    const byId = new Map(candidates.map((x) => [x.id, x]));
+    const out = [];
+    for (const x of result.items || []) {
+      const item = byId.get(x.id);
+      if (!item) continue;
+      byId.delete(x.id);
+      out.push({
+        ...item,
+        verdict: ['deep', 'skim', 'skip'].includes(x.verdict) ? x.verdict : 'skim',
+        gap: gapOptions.includes(x.gap) ? x.gap : '',
+        delta: clean(x.delta, 300),
+        why: clean(x.why, 200),
+      });
+    }
+    let deep = 0;
+    for (const x of out) {
+      if (x.verdict !== 'deep') continue;
+      deep += 1;
+      if (deep > 3) x.verdict = 'skim';
+    }
+    return out;
+  }
   async refreshNews(force = false) {
     const meta = (this.s.newsMeta ||= { day: '', updatedAt: '', errors: [] });
     if (!force && meta.day === day() && this.s.news.length) return this.snapshot();
@@ -576,8 +644,12 @@ class Service {
     const signal = controller.signal,
       hasKey = !!this.ai.getKey();
     let selected = [];
+    let triaged = [];
+    let skipped = 0;
+    let triageBy = 'local';
     const pool = [];
     let deadline = false;
+    const gapKeywords = (this.s.gaps || []).filter((g) => g.level !== 'have').map((g) => g.topic);
     signal.addEventListener(
       'abort',
       () => {
@@ -633,20 +705,35 @@ class Service {
         );
       }
       signal.throwIfAborted();
-      selected = chooseBrief(pool, this.s.settings);
-      run.stage = '筛选与摘要';
-      run.message = `已选出${selected.length}条候选`;
+      const ranked = rankCandidates(pool, this.s.settings, gapKeywords, 30);
+      run.stage = '判断是否值得读';
+      run.message = `从 ${pool.length} 条候选里初筛出 ${ranked.length} 条，正在按缺口判断`;
       this.changed();
-      if (hasKey && selected.some((x) => x.body)) {
+      if (hasKey && ranked.length) {
         try {
-          const readable = selected.filter((x) => x.body && !x.isVideo);
+          triaged = await this.triage(ranked, signal);
+          if (triaged.length) triageBy = 'ai';
+        } catch (e) {
+          run.errors.push({ source: '筛选', message: clean(e.message, 500) });
+        }
+      }
+      if (!triaged.length) triaged = chooseBrief(pool, this.s.settings, gapKeywords);
+      const deepCount = triaged.filter((x) => x.verdict === 'deep').length;
+      selected = triaged.filter((x) => x.verdict !== 'skip');
+      skipped = triaged.length - selected.length;
+      run.stage = '摘要与读取';
+      run.message = `深读 ${deepCount} 条 · 扫一眼 ${selected.length - deepCount} 条 · 略过 ${skipped} 条`;
+      this.changed();
+      const deepItems = selected.filter((x) => x.verdict === 'deep' && x.body && !x.isVideo);
+      if (hasKey && deepItems.length) {
+        try {
           const result = await this.ai.json(
             '每日精选摘要',
-            `背景${this.ai.context()}。仅依据下列真实内容做中文精选摘要，不能把标题当作完整内容。返回JSON {items:[{id,summary,reason,uncertainties:[string]}]}。每条摘要约80字，推荐理由一句话；区分事实与作者观点。${JSON.stringify(readable.map((x) => ({ id: x.id, title: x.title, basis: x.basis, body: x.body.slice(0, 3200) })))}`,
-            { signal, maxTokens: 3500 },
+            `背景${this.ai.context()}。只依据下列真实内容做中文摘要，不能把标题当作完整内容。返回JSON {items:[{id,summary,reason,uncertainties:[string]}]}。每条摘要约120字，reason 说明它补的是哪个缺口；区分事实与作者观点。${JSON.stringify(deepItems.map((x) => ({ id: x.id, title: x.title, basis: x.basis, body: x.body.slice(0, 3200) })))}`,
+            { signal, maxTokens: 2000 },
           );
           for (const x of result.items || []) {
-            const target = readable.find((t) => t.id === x.id);
+            const target = deepItems.find((t) => t.id === x.id);
             if (target && typeof x.summary === 'string')
               Object.assign(target, {
                 summary: clean(x.summary, 4000),
@@ -662,6 +749,12 @@ class Service {
       for (let i = 0; i < selected.length; i++) {
         const item = selected[i];
         if (!item.isVideo) continue;
+        if (item.verdict !== 'deep') {
+          item.status = 'link';
+          item.basis = '仅元数据';
+          item.analysisReason = '判断为扫一眼即可，未读取视频内容';
+          continue;
+        }
         signal.throwIfAborted();
         run.stage = '视频实际内容分析';
         run.message = item.title;
@@ -685,7 +778,8 @@ class Service {
         : clean(e.message, 500);
     } finally {
       clearTimeout(timer);
-      if (!selected.length && pool.length) selected = chooseBrief(pool, this.s.settings);
+      if (!selected.length && pool.length && !triaged.length)
+        selected = chooseBrief(pool, this.s.settings, gapKeywords);
       for (const item of selected) {
         const prior = this.s.contents.find((c) => c.url === item.url);
         if (prior) {
@@ -695,33 +789,36 @@ class Service {
         } else this.s.contents.unshift(item);
       }
       const videos = selected.filter((x) => x.isVideo).length,
-        analyzed = selected.filter((x) => x.isVideo && x.status === 'analyzed').length;
-      const gaps = [];
-      if (selected.length < this.s.settings.briefCount)
-        gaps.push(`条目${selected.length}/${this.s.settings.briefCount}`);
-      if (videos < this.s.settings.videoCount)
-        gaps.push(`视频${videos}/${this.s.settings.videoCount}`);
-      if (selected.filter((x) => x.explore).length < this.s.settings.exploreCount)
-        gaps.push('探索条目不足');
+        analyzed = selected.filter((x) => x.isVideo && x.status === 'analyzed').length,
+        deepCount = selected.filter((x) => x.verdict === 'deep').length;
+      const notes = [];
+      if (skipped) notes.push(`略过 ${skipped} 条`);
       if (selected.some((x) => x.isVideo && ['failed', 'read'].includes(x.status)))
-        gaps.push('部分视频未完成实际分析');
-      if (run.errors.length) gaps.push(`${run.errors.length}项来源或处理异常`);
-      if (!hasKey) gaps.push('未配置DeepSeek，尚未生成AI摘要');
-      if (run.status === 'complete' && gaps.length) run.status = 'partial';
+        notes.push('部分视频未完成实际分析');
+      if (run.errors.length) notes.push(`${run.errors.length}项来源或处理异常`);
+      if (!hasKey) notes.push('未配置DeepSeek，当前为本地初筛结果');
+      if (run.status === 'complete' && selected.length && notes.length) run.status = 'partial';
       if (['complete', 'partial'].includes(run.status))
-        run.message = gaps.length
-          ? `部分完成：${gaps.join('；')}`
-          : `已生成${selected.length}条精选`;
+        run.message = !selected.length
+          ? '今天没有值得深读的条目'
+          : notes.length
+            ? `部分完成：${notes.join('；')}`
+            : `深读 ${deepCount} 条，扫一眼 ${selected.length - deepCount} 条`;
       run.finishedAt = new Date().toISOString();
       run.durationSeconds = Math.round((Date.now() - Date.parse(run.startedAt)) / 1000);
       run.videoAnalyzed = analyzed;
       run.videoLinks = videos - analyzed;
-      if (selected.length)
+      run.skipped = skipped;
+      run.deep = deepCount;
+      if (selected.length || skipped)
         this.s.briefs.unshift({
           id: id(),
           date: run.date,
           runId: run.id,
           ids: selected.map((x) => x.id),
+          skipped,
+          deep: deepCount,
+          triageBy,
           createdAt: run.finishedAt,
         });
       this.s.briefs = this.s.briefs.slice(0, 90);

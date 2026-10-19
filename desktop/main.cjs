@@ -405,6 +405,28 @@ app
             path.join(folder, 'desktop-light.png'),
             (await win.webContents.capturePage()).toPNG(),
           );
+          const jump = async (selector, text) => {
+            await win.webContents.executeJavaScript(
+              `[...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => b.textContent.includes(${JSON.stringify(text)}))?.click()`,
+            );
+            await new Promise((r) => setTimeout(r, 500));
+          };
+          await jump('.sidebar-bottom button', '设置');
+          fs.writeFileSync(
+            path.join(folder, 'page-settings.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await jump('.tabs button', '能力自评');
+          fs.writeFileSync(
+            path.join(folder, 'page-gaps.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await jump('nav button', '简报');
+          fs.writeFileSync(
+            path.join(folder, 'page-brief.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await jump('nav button', '今日');
           if (process.argv.includes('--asr-check')) {
             const started = Date.now();
             const asr = await media.tempJob((dir) =>

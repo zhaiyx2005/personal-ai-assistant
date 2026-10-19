@@ -158,11 +158,11 @@ async function discoverNews(source, signal) {
   }
   return items.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 }
-function chooseBrief(items, settings) {
-  const unique = [],
-    seen = new Set();
+function filterPool(items, settings) {
+  const unique = [];
+  const seen = new Set();
   for (const item of items) {
-    if (seen.has(item.url) || seen.has(item.title) || item.hidden) continue;
+    if (!item || seen.has(item.url) || seen.has(item.title) || item.hidden) continue;
     seen.add(item.url);
     seen.add(item.title);
     let host;
@@ -173,35 +173,44 @@ function chooseBrief(items, settings) {
     }
     if (
       settings.blockedDomains.some((d) => host === d || host.endsWith('.' + d)) ||
-      settings.blockedTopics.some((t) => (item.title + ' ' + item.preview).includes(t))
+      settings.blockedTopics.some((t) => (item.title + ' ' + (item.preview || '')).includes(t))
     )
       continue;
     unique.push(item);
   }
-  const selected = [];
-  const take = (i) => {
-    if (
-      i &&
-      !selected.includes(i) &&
-      selected.length < settings.briefCount &&
-      (!i.isVideo || selected.filter((x) => x.isVideo).length < settings.videoCount)
-    )
-      selected.push(i);
-  };
-  for (const v of unique.filter((x) => x.isVideo).slice(0, settings.videoCount)) take(v);
-  for (const category of ['求职', '专业', '国内外', '游戏', '学习'])
-    take(unique.find((x) => x.category === category));
-  for (const i of unique) {
-    if (selected.length >= settings.briefCount) break;
-    if (i.isVideo && selected.filter((x) => x.isVideo).length >= settings.videoCount) continue;
-    take(i);
+  return unique;
+}
+function scoreItem(item, gapKeywords, now = Date.now()) {
+  let score = 0;
+  const at = Date.parse(item.publishedAt || item.fetchedAt || '');
+  if (Number.isFinite(at)) {
+    const hours = (now - at) / 3600000;
+    if (hours <= 24) score += 30;
+    else if (hours <= 72) score += 18;
+    else if (hours <= 168) score += 6;
+    else score -= 25;
   }
-  const exploration = selected
-    .filter((x) => !['专业', '求职'].includes(x.category))
-    .slice(-settings.exploreCount);
-  return selected
-    .slice(0, settings.briefCount)
-    .map((x) => ({ ...x, explore: exploration.includes(x) }));
+  if (['专业', '求职'].includes(item.category)) score += 10;
+  if (item.isVideo) score -= 6;
+  const text = `${item.title} ${item.preview || ''}`;
+  if ((gapKeywords || []).some((k) => k && text.includes(k))) score += 12;
+  return score;
+}
+function rankCandidates(items, settings, gapKeywords = [], limit = 30) {
+  return filterPool(items, settings)
+    .map((item) => ({ item, score: scoreItem(item, gapKeywords) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((x) => x.item);
+}
+function chooseBrief(items, settings, gapKeywords = []) {
+  const ranked = rankCandidates(items, settings, gapKeywords, settings.briefCount);
+  const exploreFrom = Math.max(0, ranked.length - settings.exploreCount);
+  return ranked.map((x, i) => ({
+    ...x,
+    verdict: 'skim',
+    explore: i >= exploreFrom && !['专业', '求职'].includes(x.category),
+  }));
 }
 module.exports = {
   readUrl,
@@ -212,4 +221,7 @@ module.exports = {
   privateIp,
   cleanItemUrl,
   discoverNews,
+  filterPool,
+  scoreItem,
+  rankCandidates,
 };

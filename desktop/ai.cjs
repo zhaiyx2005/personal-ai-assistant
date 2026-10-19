@@ -121,5 +121,14 @@ class AI {
       weaknesses: s.weaknesses.slice(-10),
     });
   }
+  gapLines() {
+    const s = this.store.state;
+    const lines = [];
+    for (const g of (s.gaps || []).filter((x) => x.level === 'none' || x.level === 'partial'))
+      lines.push(`- ${g.topic}（${g.level === 'none' ? '没做过' : '了解但不熟'}）`);
+    for (const w of (s.weaknesses || []).slice(-4))
+      lines.push(`- ${w.topic}（面试复盘里出现 ${w.count} 次）`);
+    return lines;
+  }
 }
 module.exports = { AI, SYSTEM };

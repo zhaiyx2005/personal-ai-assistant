@@ -2,6 +2,68 @@ import { useState } from 'react';
 import { Save, Plus, Download, Upload, ShieldCheck } from 'lucide-react';
 import { useApp } from './App.jsx';
 import { Button, Field, PageHead, Modal, Tabs, dateText } from './ui.jsx';
+const GAP_LEVELS = [
+  ['have', '做过'],
+  ['partial', '了解不熟'],
+  ['none', '没做过'],
+  ['unknown', '未评'],
+];
+function GapEditor() {
+  const { state, act, pending } = useApp();
+  const gaps = state.gaps || [];
+  const [levels, setLevels] = useState(() =>
+    Object.fromEntries(gaps.map((g) => [g.id, g.level || 'unknown'])),
+  );
+  const rated = gaps.filter((g) => levels[g.id] && levels[g.id] !== 'unknown').length;
+  return (
+    <div className="settings-form">
+      <section className="settings-section">
+        <div>
+          <h2>能力自评</h2>
+          <p>
+            每日信息按「补哪个缺口」筛选，不按兴趣。这里评的是你现在缺什么，没评的项不参与判断。
+          </p>
+        </div>
+        <div>
+          <p className="muted small">
+            已评 {rated} / {gaps.length} 项
+            {rated === 0 ? ' · 建议先评一遍，否则只能按通用岗位需要判断' : ''}
+          </p>
+          {gaps.map((g) => (
+            <div className="gap-row" key={g.id}>
+              <span>{g.topic}</span>
+              <div className="gap-levels">
+                {GAP_LEVELS.map(([value, label]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    className={(levels[g.id] || 'unknown') === value ? 'active' : ''}
+                    onClick={() => setLevels((f) => ({ ...f, [g.id]: value }))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <Button
+            primary
+            busy={pending['gap.save']}
+            onClick={() =>
+              act(
+                'gap.save',
+                { gaps: Object.entries(levels).map(([id, level]) => ({ id, level })) },
+                '能力自评已保存',
+              )
+            }
+          >
+            保存自评
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
 export function SettingsPage() {
   const { state, data, settings, system, act, pending } = useApp();
   const [tab, setTab] = useState('个人资料'),
@@ -14,10 +76,11 @@ export function SettingsPage() {
     <>
       <PageHead title="设置" description="让助手理解你，也让每一次获取与调用都在你的控制之内。" />
       <Tabs
-        items={['个人资料', '模型与预算', '来源管理', '本地数据']}
+        items={['个人资料', '能力自评', '模型与预算', '来源管理', '本地数据']}
         value={tab}
         onChange={setTab}
       />
+      {tab === '能力自评' && <GapEditor />}
       {tab === '个人资料' && (
         <form
           className="settings-form"
@@ -225,7 +288,20 @@ export function SettingsPage() {
                 <p>字幕优先；无字幕时使用本地模型转写。首次下载模型需要网络与额外等待。</p>
               </div>
               <div>
-                <p>本地转写：Whisper tiny，多语言CPU模型。首次按需下载，原始音频仅作临时处理。</p>
+                <p>字幕优先，没有字幕时才用本地模型转写。原始音频仅作临时处理，结束即删。</p>
+                <Field
+                  label="本地转写模型"
+                  hint="越大越准，下载也越大。只在视频没有字幕时才会用到。"
+                >
+                  <select value={config.asrModel} onChange={(e) => set('asrModel', e.target.value)}>
+                    <option value="onnx-community/whisper-base">
+                      Whisper base · 更准，约 145MB
+                    </option>
+                    <option value="onnx-community/whisper-tiny">
+                      Whisper tiny · 更快，约 43MB
+                    </option>
+                  </select>
+                </Field>
                 <Field label="模型下载来源">
                   <select
                     value={config.asrMirror}
