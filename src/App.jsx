@@ -20,6 +20,7 @@ import {
   Menu,
   CalendarDays,
   TriangleAlert,
+  ExternalLink,
 } from 'lucide-react';
 import { Button, IconButton, Empty, Modal, Field, PageHead, minutes, dateText } from './ui.jsx';
 import { BriefPage } from './BriefPage.jsx';
@@ -109,6 +110,7 @@ export default function App() {
         !data.state.runs.some((r) => r.kind === 'daily' && r.date === today())
       )
         act('brief.refresh');
+      if (data.state.newsMeta?.day !== today()) act('news.refresh');
     }
   }, [data]);
   useEffect(() => {
@@ -320,6 +322,88 @@ function TimeDial({ minutes: used, budget }) {
         <span>已安排 / {Number((budget / 60).toFixed(1))} h预算</span>
       </div>
     </div>
+  );
+}
+function NewsStrip() {
+  const { state, act, pending } = useApp();
+  const [region, setRegion] = useState('国内');
+  const [detail, setDetail] = useState(null);
+  const [reading, setReading] = useState(false);
+  const meta = state.newsMeta || {};
+  const news = state.news || [];
+  const list = news.filter((n) => n.region === region).slice(0, 16);
+  const total = news.filter((n) => n.region === region).length;
+  const busy = pending['news.refresh'];
+  const open = async (item) => {
+    setDetail(item);
+    setReading(true);
+    const value = await act('news.read', { id: item.id });
+    setReading(false);
+    if (value) setDetail(value);
+  };
+  return (
+    <section className="news-strip">
+      <div className="section-heading">
+        <h2>每日新闻</h2>
+        <div className="news-tabs">
+          {['国内', '国际'].map((r) => (
+            <button key={r} className={region === r ? 'active' : ''} onClick={() => setRegion(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+        <span>
+          {meta.day === today() ? `${total} 条 · 官方来源` : '尚未更新'}
+          {meta.errors?.length ? ` · ${meta.errors.length} 个来源失败` : ''}
+        </span>
+        <button
+          className="text-link"
+          disabled={busy}
+          onClick={() => act('news.refresh', { force: true })}
+        >
+          {busy ? '更新中' : '重新获取'} <RefreshCw size={14} />
+        </button>
+      </div>
+      {list.length ? (
+        <ol className="news-grid">
+          {list.map((n) => (
+            <li key={n.id}>
+              <button onClick={() => open(n)} title={n.title}>
+                {n.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty title={meta.day ? '这个分类暂时没有内容' : '正在读取官方来源'} />
+      )}
+      {detail && (
+        <Modal title={detail.title} wide onClose={() => setDetail(null)}>
+          <div className="news-detail">
+            <p className="news-detail-meta">
+              {detail.source}
+              {detail.publishedAt ? ` · ${dateText(detail.publishedAt)}` : ''}
+            </p>
+            {reading ? (
+              <p className="news-note">正在读取正文…</p>
+            ) : detail.text ? (
+              detail.text
+                .split('\n')
+                .map((t) => t.trim())
+                .filter(Boolean)
+                .map((t, i) => <p key={i}>{t}</p>)
+            ) : (
+              <p className="news-note">这个页面没有可提取的正文，请打开原文阅读。</p>
+            )}
+            <div className="form-actions">
+              <Button icon={ExternalLink} onClick={() => act('external.open', { url: detail.url })}>
+                打开原文
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
 function TodayPage() {
@@ -546,6 +630,7 @@ function TodayPage() {
           </section>
         </aside>
       </div>
+      <NewsStrip />
       <section className="brief-strip">
         <div className="section-heading">
           <h2>今日简报</h2>

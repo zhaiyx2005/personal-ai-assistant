@@ -2,7 +2,7 @@ const { JSDOM } = require('jsdom');
 const { Readability } = require('@mozilla/readability');
 const Parser = require('rss-parser');
 const dns = require('node:dns/promises');
-const { id, clean, publicUrl } = require('./core.cjs');
+const { id, clean, publicUrl, day } = require('./core.cjs');
 const parser = new Parser();
 function privateIp(a) {
   return a.includes(':')
@@ -61,18 +61,21 @@ function textFromHtml(html, url) {
     doc.window.close();
   }
 }
-function normalizeItem(x, source) {
-  let url;
+function cleanItemUrl(raw) {
   try {
-    url = publicUrl(x.url || x.link);
+    const url = publicUrl(raw);
     const u = new URL(url);
     for (const k of [...u.searchParams.keys()])
       if (/^(utm_|spm|from|share_)/.test(k)) u.searchParams.delete(k);
     u.hash = '';
-    url = u.href;
+    return u.href;
   } catch {
     return null;
   }
+}
+function normalizeItem(x, source) {
+  const url = cleanItemUrl(x.url || x.link);
+  if (!url) return null;
   const title = clean(x.title, 300);
   if (!title) return null;
   const body = clean(x.content || x.body, 50000);
@@ -124,6 +127,37 @@ async function discover(source, ai, hasKey, signal) {
   );
   return (result.results || []).map((x) => normalizeItem(x, source)).filter(Boolean);
 }
+async function discoverNews(source, signal) {
+  const page = await readUrl(source.url, signal);
+  if (/<!ENTITY/i.test(page.text)) throw Error('订阅源包含不支持的实体声明');
+  const feed = await parser.parseString(page.text);
+  const items = [];
+  for (const x of (feed.items || []).slice(0, 30)) {
+    const url = cleanItemUrl(x.link || x.guid);
+    const title = clean(x.title, 200);
+    if (!url || !title) continue;
+    const at = x.isoDate || x.pubDate || '';
+    items.push({
+      id: id(),
+      title,
+      url,
+      sourceId: source.id,
+      source: source.name,
+      region: source.region === '国际' ? '国际' : '国内',
+      publishedAt: Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null,
+      fetchedAt: new Date().toISOString(),
+      day: day(),
+    });
+  }
+  const dated = items.filter((x) => x.publishedAt);
+  if (dated.length) {
+    const newest = Math.max(...dated.map((x) => Date.parse(x.publishedAt)));
+    const ageDays = (Date.now() - newest) / 86400000;
+    if (ageDays > 7)
+      throw Error(`该来源最新一条已是 ${Math.round(ageDays)} 天前，可能是已停更的订阅地址`);
+  }
+  return items.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
+}
 function chooseBrief(items, settings) {
   const unique = [],
     seen = new Set();
@@ -169,4 +203,13 @@ function chooseBrief(items, settings) {
     .slice(0, settings.briefCount)
     .map((x) => ({ ...x, explore: exploration.includes(x) }));
 }
-module.exports = { readUrl, textFromHtml, normalizeItem, discover, chooseBrief, privateIp };
+module.exports = {
+  readUrl,
+  textFromHtml,
+  normalizeItem,
+  discover,
+  chooseBrief,
+  privateIp,
+  cleanItemUrl,
+  discoverNews,
+};

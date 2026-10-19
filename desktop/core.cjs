@@ -52,6 +52,38 @@ function freshState() {
     practices: [],
     weaknesses: [],
     runs: [],
+    news: [],
+    newsMeta: { day: '', updatedAt: '', errors: [] },
+    newsSources: [
+      {
+        id: 'cn-china',
+        name: '中国新闻网 · 国内',
+        url: 'https://www.chinanews.com.cn/rss/china.xml',
+        region: '国内',
+        enabled: true,
+      },
+      {
+        id: 'cn-scroll',
+        name: '中国新闻网 · 滚动',
+        url: 'https://www.chinanews.com.cn/rss/scroll-news.xml',
+        region: '国内',
+        enabled: true,
+      },
+      {
+        id: 'cn-world',
+        name: '中国新闻网 · 国际',
+        url: 'https://www.chinanews.com.cn/rss/world.xml',
+        region: '国际',
+        enabled: true,
+      },
+      {
+        id: 'npr-world',
+        name: 'NPR World（英文）',
+        url: 'https://feeds.npr.org/1004/rss.xml',
+        region: '国际',
+        enabled: true,
+      },
+    ],
     sources: [
       {
         id: 'bbc',
@@ -318,6 +350,8 @@ function safeRestore(data) {
   s.profile = { ...s.profile, ...data.profile };
   s.settings = validateSettings(data.settings, s.settings);
   s.settings.lastDay = '';
+  if (data.newsMeta && typeof data.newsMeta === 'object')
+    s.newsMeta = { ...s.newsMeta, ...data.newsMeta };
   return s;
 }
 module.exports = {

@@ -10,12 +10,14 @@ const {
   validateSettings,
   publicUrl,
 } = require('./core.cjs');
-const { discover, chooseBrief, readUrl, textFromHtml } = require('./sources.cjs');
+const { discover, chooseBrief, readUrl, textFromHtml, discoverNews } = require('./sources.cjs');
 class Service {
   constructor(store, ai, notify, media) {
     Object.assign(this, { store, ai, notify, media });
     this.discover = discover;
     this.controllers = new Map();
+    this.newsCache = new Map();
+    this.discoverNews = discoverNews;
     rollover(store.state);
     store.save();
   }
@@ -276,6 +278,12 @@ class Service {
         item.duration = Math.round(duration);
         return this.changed();
       }
+      case 'news.refresh':
+        return this.refreshNews(!!p.force);
+      case 'news.read': {
+        const item = this.requireItem('news', p.id);
+        return this.readNews(item);
+      }
       case 'brief.refresh':
         return this.startRefresh(!!p.force);
       case 'run.cancel': {
@@ -465,6 +473,71 @@ class Service {
       default:
         throw Error('不支持的操作');
     }
+  }
+  async refreshNews(force = false) {
+    const meta = (this.s.newsMeta ||= { day: '', updatedAt: '', errors: [] });
+    if (!force && meta.day === day() && this.s.news.length) return this.snapshot();
+    const sources = (this.s.newsSources || []).filter((x) => x.enabled);
+    if (!sources.length) throw Error('没有启用的新闻来源');
+    const errors = [];
+    const fresh = [];
+    for (let i = 0; i < sources.length; i += 2) {
+      await Promise.all(
+        sources.slice(i, i + 2).map(async (source) => {
+          try {
+            const found = await this.discoverNews(source, AbortSignal.timeout(15000));
+            fresh.push(...found);
+            source.health = found.length ? 'ok' : 'empty';
+            source.lastMessage = found.length ? `读取到 ${found.length} 条` : '没有返回条目';
+          } catch (e) {
+            source.health = 'error';
+            source.lastMessage = clean(e.message, 300);
+            errors.push({ source: source.name, message: source.lastMessage });
+          } finally {
+            source.checkedAt = new Date().toISOString();
+          }
+        }),
+      );
+    }
+    meta.errors = errors;
+    meta.updatedAt = new Date().toISOString();
+    if (!fresh.length) {
+      this.store.save();
+      throw Error(
+        errors.length ? `新闻来源全部失败：${errors[0].message}` : '新闻来源没有返回条目',
+      );
+    }
+    const seen = new Set();
+    const merged = [];
+    for (const item of fresh) {
+      const key = item.title.replace(/\s+/g, '');
+      if (seen.has(key) || seen.has(item.url)) continue;
+      seen.add(key);
+      seen.add(item.url);
+      merged.push(item);
+    }
+    const keepOlder = this.s.news.filter((x) => x.day !== day()).slice(0, 200);
+    this.s.news = [...merged, ...keepOlder].slice(0, 240);
+    meta.day = day();
+    return this.changed();
+  }
+  async readNews(item) {
+    const cached = this.newsCache.get(item.url);
+    if (cached && Date.now() - cached.at < 300000) return cached.value;
+    const page = await readUrl(item.url);
+    const { title, body } = textFromHtml(page.text, item.url);
+    const value = {
+      id: item.id,
+      title: clean(title || item.title, 300),
+      text: clean(body, 30000),
+      url: item.url,
+      source: item.source,
+      publishedAt: item.publishedAt,
+      fetchedAt: new Date().toISOString(),
+    };
+    this.newsCache.set(item.url, { at: Date.now(), value });
+    if (this.newsCache.size > 60) this.newsCache.delete(this.newsCache.keys().next().value);
+    return value;
   }
   startRefresh(force = false) {
     const existing = this.s.runs.find((r) => r.kind === 'daily' && r.status === 'running');
