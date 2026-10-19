@@ -1,0 +1,4 @@
+PersonalAssistant-Setup-0.1.0.exe
+Version: 0.1.0
+Bytes: 247901142
+SHA256: ab76718345ef821c38aa85babfdfe6a6ca3a5042b7e66569820a738c10fb6070

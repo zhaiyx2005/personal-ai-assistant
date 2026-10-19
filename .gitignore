@@ -1,0 +1,14 @@
+node_modules/
+dist/
+release/
+work/
+.taste-skill/
+*.log
+*.sqlite
+*.sqlite.*
+.env*
+
+# 二进制：通过 SHA2-256SUMS 校验后可重新下载，不入库
+vendor/*.exe
+# 设计稿打包是 png 的冗余副本，png 本身保留
+outputs/**/*.zip
