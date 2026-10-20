@@ -765,7 +765,11 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
           throw Error('没有核对到任何一道题。请按题号（填步1、变式1-1、混合1）写清作答后重试。');
         lesson.grade = grade;
         lesson.gradedAt = grade.at;
-        lesson.status = grade.items.some((x) => x.verdict !== '正确') ? '待订正' : '已完成';
+        lesson.status = grade.missing.length
+          ? '待验证'
+          : grade.items.some((x) => x.verdict !== '正确')
+            ? '待订正'
+            : '已完成';
         const added = [];
         for (const item of grade.items) {
           if (item.verdict === '正确') continue;
@@ -781,6 +785,8 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
           added.push(mistake);
         }
         for (const m of grade.mastery) {
+          if (!lesson.knids.includes(m.knid) || (grade.missing.length && m.status === '已掌握'))
+            continue;
           const item = subject.knowledge.find((k) => k.id === m.knid);
           if (item) item.status = m.status;
         }
