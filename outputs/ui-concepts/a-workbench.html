@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A · Workbench</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#08090A; --panel:#0F1011; --line:rgba(255,255,255,.07);
+    --text:#F7F8F8; --dim:#8A8F98; --faint:#5C6066; --accent:#5E6AD2;
+    --font:"Inter","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  html,body{width:1512px;height:970px;overflow:hidden}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;display:flex}
+  .rail{width:56px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:4px}
+  .rail .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#5E6AD2,#8B93E8);margin-bottom:20px}
+  .rail button{width:36px;height:36px;border-radius:8px;border:0;background:transparent;color:var(--faint);display:grid;place-items:center;cursor:pointer}
+  .rail button.on{background:rgba(255,255,255,.06);color:var(--text)}
+  .rail .sp{flex:1}
+  .main{flex:1;overflow:hidden;padding:56px 72px 0 64px}
+  .head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:34px}
+  .eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  h1{font-size:34px;font-weight:500;letter-spacing:-.025em;line-height:1.15;margin-top:10px}
+  h1 em{font-style:normal;color:var(--dim)}
+  .head .right{font-size:12px;color:var(--faint);text-align:right;line-height:1.9}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:56px}
+  .sec-lab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .task{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .task:hover{background:linear-gradient(90deg,rgba(255,255,255,.02),transparent)}
+  .ring{width:14px;height:14px;border-radius:50%;border:1px solid #3A3D42}
+  .task .t{font-size:14px;font-weight:450;letter-spacing:-.005em}
+  .task .m{font-size:11px;color:var(--faint);margin-top:4px;display:flex;gap:8px;align-items:center}
+  .task .m i{width:3px;height:3px;border-radius:50%;background:#3A3D42;display:inline-block}
+  .task .dur{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .tag{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--dim)}
+  .tag.hot{color:#C7CBF5;border-color:rgba(94,106,210,.45);background:rgba(94,106,210,.1)}
+  .today-foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:12px;color:var(--faint)}
+  .btn{font:inherit;font-size:12px;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer}
+  .btn.p{background:#F7F8F8;color:#08090A;border-color:#F7F8F8;font-weight:500}
+  .group{margin-top:58px}
+  .news{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+  .news a{display:block;text-decoration:none;color:var(--text);font-size:12.5px;line-height:1.65;padding:9px 0;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .news a:hover{color:#C7CBF5}
+  .news span{color:var(--faint);font-size:10px;margin-right:7px;font-variant-numeric:tabular-nums}
+  .gap{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+  .gap .n{color:var(--dim);font-size:11px}
+  .gap.stale .n{color:#D08A6A}
+  .brief{font-size:12.5px;line-height:1.8;color:var(--dim);padding:14px 0 0}
+  .brief b{color:var(--text);font-weight:500;display:block;margin-bottom:6px;font-size:13px}
+  .meter{height:2px;background:rgba(255,255,255,.06);margin-top:14px;position:relative}
+  .meter i{position:absolute;left:0;top:0;bottom:0;width:42%;background:var(--accent)}
+  .meter-lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:7px}
+</style>
+</head>
+<body>
+<div class="rail">
+  <div class="logo"></div>
+  <button class="on">◱</button>
+  <button>◷</button>
+  <button>◫</button>
+  <button>◈</button>
+  <button>▤</button>
+  <div class="sp"></div>
+  <button>⚙</button>
+</div>
+<div class="main">
+  <div class="head">
+    <div>
+      <div class="eyebrow">Tuesday · 20 October</div>
+      <h1>今天 3 件事 <em>，其余都不急。</em></h1>
+    </div>
+    <div class="right">
+      预算 6h · 已排 2h<br>
+      <span style="color:#D08A6A">缺口 8 项待补</span>
+    </div>
+  </div>
+  <div class="cols">
+    <div class="col-left">
+      <div class="sec-lab">今天</div>
+      <div class="task">
+        <span class="ring"></span>
+        <div>
+          <div class="t">补 RAG 评估集的失败用例</div>
+          <div class="m"><span>补缺口 · 效果评估</span><i></i><span class="tag hot">重要</span></div>
+        </div>
+        <span class="dur">60m</span>
+      </div>
+      <div class="task">
+        <span class="ring"></span>
+        <div>
+          <div class="t">改简历里 Agent 项目的描述</div>
+          <div class="m"><span>秋招 · 投递前</span><i></i><span class="tag">不急</span></div>
+        </div>
+        <span class="dur">40m</span>
+      </div>
+      <div class="task">
+        <span class="ring"></span>
+        <div>
+          <div class="t">读 MCP 工具延迟加载那篇</div>
+          <div class="m"><span>补缺口 · 工具调用</span><i></i><span class="tag hot">新</span></div>
+        </div>
+        <span class="dur">20m</span>
+      </div>
+      <div class="today-foot">
+        <span>2 小时 0 分 · 还剩 4 小时</span>
+        <button class="btn p">开始第一件</button>
+      </div>
+
+      <div class="group">
+        <div class="sec-lab">今日新闻 · 官方来源</div>
+        <div class="news">
+          <a href="#"><span>01</span>李强会见伊朗第一副总统阿雷夫</a>
+          <a href="#"><span>02</span>欧盟前9个月非法入境人次同比下降</a>
+          <a href="#"><span>03</span>西藏拉萨两会即将开幕 履职答卷亮眼</a>
+          <a href="#"><span>04</span>韩国总统李在明公布明年预算案</a>
+          <a href="#"><span>05</span>重庆丰都县人大党组书记接受审查调查</a>
+          <a href="#"><span>06</span>马来西亚东海岸铁路票价出炉</a>
+          <a href="#"><span>07</span>国际科学理事会中期会员大会在京举行</a>
+          <a href="#"><span>08</span>中欧人文班列全球巡展意大利站开幕</a>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-lab">缺口</div>
+      <div class="gap"><span>上下文工程</span><span class="n">今天补</span></div>
+      <div class="gap stale"><span>Agent 可观测性</span><span class="n">14 天没动</span></div>
+      <div class="gap stale"><span>推理成本优化</span><span class="n">21 天没动</span></div>
+      <div class="gap"><span>部署与运维</span><span class="n">没做过</span></div>
+      <div class="meter"><i></i></div>
+      <div class="meter-lab"><span>本周 3 / 8</span><span>还有 4 天</span></div>
+
+      <div class="group">
+        <div class="sec-lab">今日精选</div>
+        <div class="brief">
+          <b>有人把 RAG 评估做成了 pytest 插件</b>
+          跟你那 1200 条评估集是一个思路，看它怎么组织断言，可以照搬结构。
+        </div>
+        <div class="brief" style="opacity:.45;border-top:1px solid var(--line);margin-top:14px">
+          <b>某新模型刷了三个榜单</b>
+          只有排名没有方法细节，不影响你做的事。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

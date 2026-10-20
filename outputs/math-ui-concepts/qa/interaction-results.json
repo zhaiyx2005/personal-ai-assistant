@@ -1,0 +1,51 @@
+[
+  {
+    "concept": "a",
+    "passed": true,
+    "checks": [
+      "self-contained file:// loading",
+      "both themes",
+      "no overflow",
+      "task completion",
+      "manual quadrant assignment",
+      "suggestion confirmation / budget sums",
+      "news details",
+      "theme toggle",
+      "focus timer"
+    ],
+    "consoleErrors": []
+  },
+  {
+    "concept": "b",
+    "passed": true,
+    "checks": [
+      "self-contained file:// loading",
+      "both themes",
+      "no overflow",
+      "task completion",
+      "manual quadrant assignment",
+      "suggestion confirmation / budget sums",
+      "news details",
+      "theme toggle",
+      "focus timer",
+      "orbit animation"
+    ],
+    "consoleErrors": []
+  },
+  {
+    "concept": "c",
+    "passed": true,
+    "checks": [
+      "self-contained file:// loading",
+      "both themes",
+      "no overflow",
+      "task completion",
+      "manual quadrant assignment",
+      "suggestion confirmation / budget sums",
+      "news details",
+      "theme toggle",
+      "parametric surface control"
+    ],
+    "consoleErrors": []
+  }
+]

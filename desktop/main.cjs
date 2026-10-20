@@ -21,16 +21,27 @@ const { Service } = require('./service.cjs');
 const { Media } = require('./media.cjs');
 const { day, id, publicUrl, safeRestore } = require('./core.cjs');
 const { readDocument, scanProject } = require('./files.cjs');
+const {
+  configuredDataDirectory,
+  validateDestination,
+  copyDataDirectory,
+  saveDataDirectory,
+  relocateLearningFiles,
+} = require('./storage.cjs');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'assistant', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 if (process.env.ASSISTANT_DATA_DIR)
   app.setPath('userData', path.resolve(process.env.ASSISTANT_DATA_DIR));
+const configurationRoot = app.getPath('userData');
 let win,
   store,
   service,
   key = '',
   media;
+let storageBusy = false,
+  activeActions = 0,
+  storageChoice = null;
 const browsers = new Map();
 const notify = (m) => {
   if (win && !win.isDestroyed()) win.webContents.send('assistant:changed', m);
@@ -174,9 +185,63 @@ async function desktopAction(name, p) {
           fs.existsSync(path.join(store.folder, 'tools', 'yt-dlp.exe')) ||
           fs.existsSync(path.join(media.vendor, 'yt-dlp.exe')),
         dataDir: store.folder,
+        profileDir: configurationRoot,
         version: app.getVersion(),
         platform: process.platform,
       };
+    case 'storage.choose': {
+      if (service.controllers.size) throw Error('请先完成或取消正在运行的更新，再更改存储位置。');
+      const chosen = await dialog.showOpenDialog(win, {
+        title: '选择存放数据的空文件夹',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (chosen.canceled) return null;
+      const destination = await validateDestination(store.folder, chosen.filePaths[0]);
+      storageChoice = { path: destination, token: crypto.randomBytes(24).toString('hex') };
+      return storageChoice;
+    }
+    case 'storage.relocate': {
+      if (!storageChoice || p.token !== storageChoice.token || p.path !== storageChoice.path)
+        throw Error('请先选择新的数据目录。');
+      if (service.controllers.size || activeActions > 1)
+        throw Error('还有更新或文件处理正在运行，请结束后再迁移。');
+      storageBusy = true;
+      let nextStore;
+      try {
+        store.save();
+        const copied = await copyDataDirectory(store.folder, storageChoice.path);
+        nextStore = await Store.open(copied.directory);
+        relocateLearningFiles(nextStore.state, store.folder, copied.directory);
+        const next = servicesFor(nextStore);
+        await next.media.cleanup();
+        await saveDataDirectory(configurationRoot, copied.directory);
+        const previous = store;
+        store = nextStore;
+        media = next.media;
+        service = next.service;
+        storageChoice = null;
+        try {
+          previous.db.close();
+        } catch {}
+        notify({ type: 'state' });
+        return { dataDir: store.folder, copiedFiles: copied.files };
+      } catch (e) {
+        if (nextStore && nextStore !== store)
+          try {
+            nextStore.db.close();
+          } catch {}
+        throw Error(`未切换数据目录，原目录继续使用。${e.message} 目标目录可能保留已复制文件。`, {
+          cause: e,
+        });
+      } finally {
+        storageBusy = false;
+      }
+    }
+    case 'storage.open': {
+      const error = await shell.openPath(store.folder);
+      if (error) throw Error(error);
+      return { ok: true };
+    }
     case 'key.save': {
       const value = String(p.key || '').trim();
       if (value && !/^sk-[\w-]{10,300}$/.test(value)) throw Error('API Key格式不正确');
@@ -259,6 +324,76 @@ async function desktopAction(name, p) {
         image: `data:image/jpeg;base64,${img.toJPEG(78).toString('base64')}`,
       };
     }
+    case 'file.textbook': {
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择教材、讲义或习题文件',
+        properties: ['openFile'],
+        filters: [{ name: '可读取文档', extensions: ['pdf', 'docx', 'txt', 'md'] }],
+      });
+      if (result.canceled) return null;
+      const doc = await readDocument(result.filePaths[0], {
+        limit: 300000,
+        maxBytes: 60_000_000,
+      });
+      const subject = service.requireLearn(p.subjectId);
+      const material = await service.addMaterial(subject, {
+        name: doc.name,
+        text: doc.text,
+        kind: '文件',
+        license: '本地文件',
+      });
+      service.changed();
+      return { material: { id: material.id, name: material.name, chars: material.chars } };
+    }
+    case 'learn.pdf': {
+      const subject = service.requireLearn(p.subjectId);
+      const lesson = subject.lessons.find((x) => x.id === p.lessonId);
+      if (!lesson?.files?.htmlCompact) throw Error('先打开这节课再导出');
+      const render = async (source, target) => {
+        const printer = new BrowserWindow({
+          show: false,
+          webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
+        });
+        try {
+          await printer.loadFile(source);
+          const pdf = await printer.webContents.printToPDF({
+            printBackground: true,
+            preferCSSPageSize: true,
+          });
+          fs.writeFileSync(target, pdf);
+          return target;
+        } finally {
+          printer.destroy();
+        }
+      };
+      lesson.files.pdfCompact = await render(
+        lesson.files.htmlCompact,
+        path.join(lesson.files.dir, `${lesson.code}-紧凑版.pdf`),
+      );
+      lesson.files.pdfLoose = await render(
+        lesson.files.htmlLoose,
+        path.join(lesson.files.dir, `${lesson.code}-宽松版.pdf`),
+      );
+      service.changed();
+      return lesson.files;
+    }
+    case 'learn.openFolder': {
+      const subject = service.requireLearn(p.subjectId);
+      const dir = service.learnDir(subject);
+      const error = await shell.openPath(dir);
+      if (error) throw Error(error);
+      return { ok: true, dir };
+    }
+    case 'learn.openFile': {
+      const root = path.resolve(store.folder);
+      const target = path.resolve(String(p.path || ''));
+      if (target !== root && !target.startsWith(root + path.sep))
+        throw Error('只允许打开学习目录内的文件');
+      if (!fs.existsSync(target)) throw Error('文件不存在，可能需要重新生成');
+      const error = await shell.openPath(target);
+      if (error) throw Error(error);
+      return { ok: true };
+    }
     case 'data.export': {
       const r = await dialog.showSaveDialog(win, {
         title: '导出本地数据备份（不含密钥和登录信息）',
@@ -268,11 +403,7 @@ async function desktopAction(name, p) {
       if (r.canceled) return null;
       fs.writeFileSync(
         r.filePath,
-        JSON.stringify(
-          { schemaVersion: 1, ...store.state, exportedAt: new Date().toISOString() },
-          null,
-          2,
-        ),
+        JSON.stringify({ ...store.state, exportedAt: new Date().toISOString() }, null, 2),
         'utf8',
       );
       return { ok: true };
@@ -308,28 +439,33 @@ async function desktopAction(name, p) {
       return service.action(name, p);
   }
 }
+function servicesFor(targetStore) {
+  const ai = new AI(targetStore, () => key);
+  const targetMedia = new Media(targetStore, {
+    vendor: app.isPackaged
+      ? path.join(process.resourcesPath, 'media-tools')
+      : path.resolve(__dirname, '../vendor'),
+    cookies: cookiesFor,
+    notify,
+  });
+  return { media: targetMedia, service: new Service(targetStore, ai, notify, targetMedia) };
+}
 app
   .whenReady()
   .then(async () => {
     app.setAppUserModelId('local.personal.assistant');
     globalThis.fetch = net.fetch.bind(net);
-    store = await Store.open(app.getPath('userData'));
+    store = await Store.open(configuredDataDirectory(configurationRoot));
     const keyfile = path.join(store.folder, 'api-key.bin');
     try {
       if (fs.existsSync(keyfile)) key = safeStorage.decryptString(fs.readFileSync(keyfile));
     } catch {
       key = '';
     }
-    const ai = new AI(store, () => key);
-    media = new Media(store, {
-      vendor: app.isPackaged
-        ? path.join(process.resourcesPath, 'media-tools')
-        : path.resolve(__dirname, '../vendor'),
-      cookies: cookiesFor,
-      notify,
-    });
+    const services = servicesFor(store);
+    media = services.media;
+    service = services.service;
     await media.cleanup();
-    service = new Service(store, ai, notify, media);
     const root = path.resolve(__dirname, '../dist');
     protocol.handle('assistant', (request) => {
       const relative =
@@ -368,10 +504,14 @@ app
     ipcMain.handle('assistant:action', async (event, name, payload = {}) => {
       if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame)
         throw Error('不可信的调用来源');
+      if (storageBusy) return { ok: false, error: '正在迁移本地数据，请稍候。' };
+      activeActions++;
       try {
         return { ok: true, data: await desktopAction(String(name), payload) };
       } catch (e) {
         return { ok: false, error: String(e.message || e).slice(0, 1200) };
+      } finally {
+        activeActions--;
       }
     });
     if (process.env.ASSISTANT_DEV_URL === 'http://127.0.0.1:5173')

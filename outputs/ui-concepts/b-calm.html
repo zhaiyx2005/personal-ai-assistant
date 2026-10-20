@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>B · Calm Paper</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#FAF9F6; --card:#FFFFFF; --line:#E9E5DC;
+    --text:#1C1B19; --dim:#6E6A63; --faint:#9A958B; --accent:#B4552D;
+    --font:"Inter","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  html,body{width:1512px;height:970px;overflow:hidden}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  .top{height:64px;display:flex;align-items:center;justify-content:center;gap:6px;border-bottom:1px solid var(--line)}
+  .top .brand{position:absolute;left:56px;font-size:13px;font-weight:500;letter-spacing:-.01em}
+  .top .brand span{color:var(--faint);font-weight:400;margin-left:8px}
+  .nav{display:flex;gap:2px}
+  .nav button{font:inherit;font-size:13px;padding:7px 14px;border:0;background:transparent;color:var(--dim);border-radius:999px;cursor:pointer}
+  .nav button.on{background:#EFEBE2;color:var(--text)}
+  .top .who{position:absolute;right:56px;display:flex;align-items:center;gap:9px;font-size:12px;color:var(--faint)}
+  .dot{width:6px;height:6px;border-radius:50%;background:#7A9E6F}
+  .wrap{max-width:714px;margin:0 auto;padding:74px 0 120px}
+  .day{font-size:12px;color:var(--faint);letter-spacing:.14em;text-transform:uppercase}
+  h1{font-size:42px;font-weight:300;letter-spacing:-.03em;line-height:1.22;margin:16px 0 0}
+  h1 span{color:var(--faint)}
+  .lede{font-size:14px;color:var(--dim);line-height:1.9;margin-top:16px;max-width:520px}
+  .rule{height:1px;background:var(--line);margin:40px 0 0}
+  .lab{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:34px 0 4px}
+  .item{display:flex;gap:18px;padding:19px 0;border-bottom:1px solid var(--line)}
+  .item:last-of-type{border-bottom:0}
+  .cb{width:17px;height:17px;border-radius:50%;border:1.5px solid #C9C3B6;flex:none;margin-top:2px}
+  .item h3{font-size:16px;font-weight:400;letter-spacing:-.01em;line-height:1.5}
+  .item p{font-size:12.5px;color:var(--faint);margin-top:6px;line-height:1.7}
+  .item .time{margin-left:auto;font-size:12px;color:var(--faint);flex:none;font-variant-numeric:tabular-nums;padding-top:3px}
+  .item .hl{color:var(--accent)}
+  .cols{display:grid;grid-template-columns:1fr 250px;gap:64px;margin-top:8px}
+  .newsrow{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--text)}
+  .newsrow:last-child{border-bottom:0}
+  .newsrow .src{flex:none;font-size:11px;color:var(--faint);width:52px;padding-top:3px}
+  .newsrow:hover .t{color:var(--accent)}
+  .side h4{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:400;margin:0 0 14px}
+  .g{display:flex;justify-content:space-between;font-size:12.5px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--dim)}
+  .g b{font-weight:400;color:var(--text)}
+  .g .s{color:var(--faint);font-size:11px}
+  .g.warn .s{color:var(--accent)}
+  .quote{margin-top:30px;padding:18px 20px;background:#F3EFE6;border-radius:10px}
+  .quote b{display:block;font-size:13.5px;font-weight:500;line-height:1.6;margin-bottom:7px}
+  .quote span{font-size:12.5px;color:var(--dim);line-height:1.8}
+  .fabs{position:fixed;right:40px;bottom:26px;display:flex;gap:10px}
+  .fab{font:inherit;font-size:12.5px;padding:9px 18px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--dim);cursor:pointer}
+  .fab.p{background:var(--text);color:#FAF9F6;border-color:var(--text)}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">个人助手 <span>10月20日 · 周二</span></div>
+  <div class="nav">
+    <button class="on">今天</button>
+    <button>简报</button>
+    <button>新闻</button>
+    <button>计划</button>
+    <button>求职</button>
+  </div>
+  <div class="who"><span class="dot"></span>数据在本机 · 预算 ¥10</div>
+</div>
+
+<div class="wrap">
+  <div class="day">Tuesday, 20 October</div>
+  <h1>今天，先做三件事 <span>就够了。</span></h1>
+  <p class="lede">
+    预算 6 小时，已排 2 小时。缺口清单里还有 8 项没补，其中两项已经两周没动。
+  </p>
+  <div class="rule"></div>
+
+  <div class="lab">今天</div>
+  <div class="item">
+    <span class="cb"></span>
+    <div>
+      <h3>补 RAG 评估集的失败用例</h3>
+      <p>补缺口 · <span class="hl">效果评估</span> · 最近一次面试被问到怎么证明召回率</p>
+    </div>
+    <span class="time">60 分钟</span>
+  </div>
+  <div class="item">
+    <span class="cb"></span>
+    <div>
+      <h3>改简历里 Agent 项目的描述</h3>
+      <p>秋招 · 周五投递前完成</p>
+    </div>
+    <span class="time">40 分钟</span>
+  </div>
+  <div class="item">
+    <span class="cb"></span>
+    <div>
+      <h3>读 MCP 工具延迟加载那篇</h3>
+      <p>补缺口 · 工具调用 · 会直接影响六节点 Agent 的 token 成本</p>
+    </div>
+    <span class="time">20 分钟</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="lab">今日新闻</div>
+      <div class="newsrow"><span class="src">国内</span><span class="t">李强会见伊朗第一副总统阿雷夫</span></div>
+      <div class="newsrow"><span class="src">国内</span><span class="t">西藏拉萨两会即将开幕，过去五年履职答卷亮眼</span></div>
+      <div class="newsrow"><span class="src">国内</span><span class="t">重庆丰都县人大常委会党组书记接受审查调查</span></div>
+      <div class="newsrow"><span class="src">国际</span><span class="t">欧盟今年前 9 个月非法入境人次同比下降</span></div>
+      <div class="newsrow"><span class="src">国际</span><span class="t">马来西亚东海岸铁路票价出炉，目标 12 月启动运营</span></div>
+      <div class="newsrow"><span class="src">国际</span><span class="t">国际科学理事会中期会员大会首次在北京举行</span></div>
+    </div>
+    <div class="side">
+      <h4>缺口</h4>
+      <div class="g"><b>上下文工程</b><span class="s">今天补</span></div>
+      <div class="g warn"><b>Agent 可观测性</b><span class="s">14 天</span></div>
+      <div class="g warn"><b>推理成本优化</b><span class="s">21 天</span></div>
+      <div class="g"><b>部署与运维</b><span class="s">没做过</span></div>
+      <div class="quote">
+        <b>有人把 RAG 评估做成了 pytest 插件</b>
+        <span>跟你那 1200 条评估集是一个思路，看它怎么组织断言。</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="fabs">
+  <button class="fab">今天只剩 4 小时</button>
+  <button class="fab p">开始第一件事</button>
+</div>
+</body>
+</html>

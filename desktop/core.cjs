@@ -8,9 +8,10 @@ const clean = (s, max = 10000) =>
   String(s ?? '')
     .slice(0, max)
     .trim();
+const SCHEMA_VERSION = 3;
 function freshState() {
   return {
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     settings: {
       theme: 'dark',
       dailyMinutes: 360,
@@ -51,6 +52,7 @@ function freshState() {
     projects: [],
     practices: [],
     weaknesses: [],
+    subjects: [],
     gaps: [
       { id: 'context', topic: '上下文工程', level: 'unknown', note: '' },
       { id: 'rag', topic: 'RAG 检索与切分', level: 'unknown', note: '' },
@@ -196,6 +198,30 @@ function freshState() {
     ],
   };
 }
+function migrateState(data) {
+  const object = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (
+    !object(data) ||
+    !Number.isInteger(data.schemaVersion) ||
+    data.schemaVersion < 1 ||
+    data.schemaVersion > SCHEMA_VERSION ||
+    !object(data.settings) ||
+    !Array.isArray(data.tasks)
+  )
+    throw Error('本地数据格式不正确或版本不受支持');
+  const defaults = freshState();
+  const state = { ...defaults, ...data, schemaVersion: SCHEMA_VERSION };
+  for (const [key, value] of Object.entries(defaults)) {
+    if (!Array.isArray(value)) continue;
+    if (data[key] === undefined) state[key] = value;
+    else if (!Array.isArray(data[key])) throw Error(`本地数据 ${key} 格式不正确`);
+  }
+  state.settings = { ...defaults.settings, ...data.settings };
+  state.settings = validateSettings(state.settings, state.settings);
+  state.profile = { ...defaults.profile, ...(object(data.profile) ? data.profile : {}) };
+  state.newsMeta = { ...defaults.newsMeta, ...(object(data.newsMeta) ? data.newsMeta : {}) };
+  return state;
+}
 function newTask(input) {
   const title = clean(input.title, 160);
   if (!title) throw Error('请填写任务名称');
@@ -316,7 +342,10 @@ function validateSettings(input, current) {
     ['videoCount', 2, 3],
     ['exploreCount', 1, 2],
   ])
-    if (k in input) out[k] = bounded(input[k], min, max, current[k]);
+    if (k in input) {
+      const value = bounded(input[k], min, max, current[k]);
+      out[k] = ['briefCount', 'videoCount', 'exploreCount'].includes(k) ? Math.round(value) : value;
+    }
   for (const k of ['autoRefresh']) if (typeof input[k] === 'boolean') out[k] = input[k];
   for (const k of ['blockedTopics', 'blockedDomains', 'followedKeywords'])
     if (Array.isArray(input[k]))
@@ -346,11 +375,14 @@ function publicUrl(raw) {
   return u.href;
 }
 function safeRestore(data) {
-  if (!data || data.schemaVersion !== 1 || !data.settings || !Array.isArray(data.tasks))
-    throw Error('备份格式不正确');
+  let migrated;
+  try {
+    migrated = migrateState(data);
+  } catch {
+    throw Error('备份格式不正确或版本不受支持');
+  }
   const s = freshState();
-  for (const k of Object.keys(s))
-    if (Array.isArray(s[k]) && Array.isArray(data[k])) s[k] = data[k].slice(0, 20000);
+  for (const k of Object.keys(s)) if (Array.isArray(s[k])) s[k] = migrated[k].slice(0, 20000);
   for (const t of s.tasks)
     if (
       !t.id ||
@@ -360,11 +392,10 @@ function safeRestore(data) {
       t.minutes > 1440
     )
       throw Error('备份包含无效任务');
-  s.profile = { ...s.profile, ...data.profile };
-  s.settings = validateSettings(data.settings, s.settings);
+  s.profile = migrated.profile;
+  s.settings = validateSettings(migrated.settings, s.settings);
   s.settings.lastDay = '';
-  if (data.newsMeta && typeof data.newsMeta === 'object')
-    s.newsMeta = { ...s.newsMeta, ...data.newsMeta };
+  s.newsMeta = migrated.newsMeta;
   return s;
 }
 module.exports = {
@@ -373,6 +404,8 @@ module.exports = {
   bounded,
   clean,
   freshState,
+  migrateState,
+  SCHEMA_VERSION,
   newTask,
   validDay,
   rollover,

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>C · Command Deck</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#131315; --glass:rgba(255,255,255,.045); --glass2:rgba(255,255,255,.07);
+    --line:rgba(255,255,255,.075); --text:#FFFFFF; --dim:#9A9AA2; --faint:#65656E;
+    --accent:#FF6B4A;
+    --font:"Inter","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  html,body{width:1512px;height:970px;overflow:hidden}
+  body{background:radial-gradient(1200px 500px at 50% -10%,#1E1E22 0%,#131315 60%);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  .shell{max-width:1180px;margin:0 auto;padding:36px 40px 0}
+  .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+  .mark{display:flex;align-items:center;gap:11px;font-size:13px}
+  .mark i{width:24px;height:24px;border-radius:7px;background:linear-gradient(140deg,#FF6B4A,#B44CD8)}
+  .mark span{color:var(--faint)}
+  .pills{display:flex;gap:8px;font-size:12px;color:var(--faint)}
+  .pills div{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass)}
+  .pills b{color:var(--dim);font-weight:400}
+  .ask{display:flex;align-items:center;gap:14px;height:64px;padding:0 20px;border-radius:16px;
+    background:var(--glass);border:1px solid rgba(255,255,255,.1);margin-bottom:22px}
+  .ask .ic{width:28px;height:28px;border-radius:8px;background:rgba(255,107,74,.14);display:grid;place-items:center;color:var(--accent);font-size:14px}
+  .ask .ph{flex:1;font-size:14.5px;color:var(--faint)}
+  .ask kbd{font:inherit;font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:3px 7px;background:rgba(255,255,255,.03)}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:14px}
+  .card{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:20px 22px;position:relative;overflow:hidden}
+  .card:before{content:"";position:absolute;inset:0;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.04),transparent 40%);pointer-events:none}
+  .card h2{font-size:12px;font-weight:500;color:var(--dim);letter-spacing:.02em;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+  .card h2 em{font-style:normal;color:var(--faint);font-weight:400;font-size:11px}
+  .row{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .row:last-child{border-bottom:0}
+  .row .b{width:5px;height:5px;border-radius:50%;background:var(--accent);margin-top:8px;flex:none}
+  .row .b.d{background:#4A4A52}
+  .row .tx{font-size:13.5px;line-height:1.55}
+  .row .sub{font-size:11px;color:var(--faint);margin-top:4px}
+  .row .m{margin-left:auto;font-size:11px;color:var(--faint);flex:none;padding-top:3px;font-variant-numeric:tabular-nums}
+  .lnk{font-size:12.5px;line-height:1.6;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.045);color:#D8D8DE;display:block;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lnk:hover{color:var(--accent)}
+  .lnk s{text-decoration:none;color:var(--faint);font-size:10.5px;margin-right:8px}
+  .gauge{margin-top:6px}
+  .gauge .n{display:flex;align-items:baseline;gap:7px;margin-bottom:10px}
+  .gauge .n b{font-size:30px;font-weight:500;letter-spacing:-.03em}
+  .gauge .n span{font-size:12px;color:var(--faint)}
+  .track{height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .track i{display:block;height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#FF6B4A,#FF9C6A)}
+  .gl{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:9px}
+  .stale{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+  .stale span{color:var(--faint);font-size:11px}
+  .stale.w span{color:#E08A6A}
+  .wide{grid-column:1 / span 3;margin-top:14px;display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:14px}
+  .pip{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(255,107,74,.14);color:#FF9C82;margin-left:6px;vertical-align:1px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="bar">
+    <div class="mark"><i></i>个人助手 <span>/ 10月20日 周二</span></div>
+    <div class="pills">
+      <div>预算 <b>6h</b></div>
+      <div>已排 <b>2h</b></div>
+      <div>缺口 <b>8</b></div>
+    </div>
+  </div>
+
+  <div class="ask">
+    <div class="ic">⌘</div>
+    <div class="ph">问点什么，或者直接说「今天做什么」</div>
+    <kbd>⌘ K</kbd>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>今天 <em>3 件 · 2 小时</em></h2>
+      <div class="row">
+        <span class="b"></span>
+        <div>
+          <div class="tx">补 RAG 评估集的失败用例<span class="pip">补缺口</span></div>
+          <div class="sub">效果评估 · 面试被问过怎么证明召回率</div>
+        </div>
+        <span class="m">60m</span>
+      </div>
+      <div class="row">
+        <span class="b"></span>
+        <div>
+          <div class="tx">改简历里 Agent 项目的描述</div>
+          <div class="sub">秋招 · 周五投递前</div>
+        </div>
+        <span class="m">40m</span>
+      </div>
+      <div class="row">
+        <span class="b"></span>
+        <div>
+          <div class="tx">读 MCP 工具延迟加载那篇<span class="pip">新</span></div>
+          <div class="sub">工具调用 · 影响 token 成本</div>
+        </div>
+        <span class="m">20m</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>今日新闻 <em>官方来源</em></h2>
+      <a class="lnk" href="#"><s>01</s>李强会见伊朗第一副总统阿雷夫</a>
+      <a class="lnk" href="#"><s>02</s>拉萨两会即将开幕 履职答卷亮眼</a>
+      <a class="lnk" href="#"><s>03</s>丰都县人大党组书记接受审查调查</a>
+      <a class="lnk" href="#"><s>04</s>欧盟前9个月非法入境人次下降</a>
+      <a class="lnk" href="#"><s>05</s>马来西亚东海岸铁路票价出炉</a>
+      <a class="lnk" href="#"><s>06</s>国际科学理事会大会在京举行</a>
+      <a class="lnk" href="#"><s>07</s>中欧人文班列巡展意大利站开幕</a>
+    </div>
+
+    <div class="card">
+      <h2>缺口 <em>本周 3 / 8</em></h2>
+      <div class="gauge">
+        <div class="n"><b>3</b><span>已补 · 还有 4 天</span></div>
+        <div class="track"><i></i></div>
+        <div class="gl"><span>上下文工程</span><span>今天</span></div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="stale w"><span style="color:#EDEDF2">Agent 可观测性</span><span>14 天</span></div>
+        <div class="stale w"><span style="color:#EDEDF2">推理成本优化</span><span>21 天</span></div>
+        <div class="stale"><span style="color:#EDEDF2">部署与运维</span><span>没做过</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wide">
+    <div class="card">
+      <h2>今日精选</h2>
+      <div class="row">
+        <span class="b"></span>
+        <div>
+          <div class="tx">有人把 RAG 评估做成了 pytest 插件</div>
+          <div class="sub">跟你那 1200 条评估集同思路，可以照搬断言结构。</div>
+        </div>
+      </div>
+      <div class="row">
+        <span class="b d"></span>
+        <div>
+          <div class="tx" style="color:#7A7A84">某新模型刷了三个榜单</div>
+          <div class="sub">只有排名没有方法细节，不影响你做的事。</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>最近阅读</h2>
+      <a class="lnk" href="#"><s>01</s>LangGraph 的 checkpoint 机制到底存了什么</a>
+      <a class="lnk" href="#"><s>02</s>DeepSeek 上下文缓存对成本的影响</a>
+      <a class="lnk" href="#"><s>03</s>一个可用的 Agent 评估集应该长什么样</a>
+    </div>
+    <div class="card">
+      <h2>待办</h2>
+      <div class="stale"><span style="color:#EDEDF2">投递 3 家（周五截止）</span><span>秋招</span></div>
+      <div class="stale"><span style="color:#EDEDF2">补一段项目自述</span><span>简历</span></div>
+      <div class="stale"><span style="color:#EDEDF2">整理面试问题清单</span><span>复盘</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
