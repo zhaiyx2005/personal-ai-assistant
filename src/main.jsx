@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/noto-sans-sc';
 import './styles.css';
+import './coordinate.css';
 import App from './App.jsx';
 try {
   document.documentElement.dataset.theme = localStorage.getItem('assistant-theme') || 'dark';

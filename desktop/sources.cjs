@@ -2,7 +2,7 @@ const { JSDOM } = require('jsdom');
 const { Readability } = require('@mozilla/readability');
 const Parser = require('rss-parser');
 const dns = require('node:dns/promises');
-const { id, clean, publicUrl, day } = require('./core.cjs');
+const { id, clean, publicUrl, day, bounded } = require('./core.cjs');
 const parser = new Parser();
 function privateIp(a) {
   return a.includes(':')
@@ -204,13 +204,43 @@ function rankCandidates(items, settings, gapKeywords = [], limit = 30) {
     .map((x) => x.item);
 }
 function chooseBrief(items, settings, gapKeywords = []) {
-  const ranked = rankCandidates(items, settings, gapKeywords, settings.briefCount);
-  const exploreFrom = Math.max(0, ranked.length - settings.exploreCount);
-  return ranked.map((x, i) => ({
-    ...x,
-    verdict: 'skim',
-    explore: i >= exploreFrom && !['专业', '求职'].includes(x.category),
-  }));
+  const ranked = rankCandidates(items, settings, gapKeywords, 30);
+  return selectBrief(
+    ranked.map((x) => ({ ...x, verdict: 'skim' })),
+    settings,
+  );
+}
+function selectBrief(items, settings) {
+  const limit = Math.round(bounded(settings.briefCount, 1, 30, 12));
+  const videoLimit = Math.round(bounded(settings.videoCount, 2, 3, 3));
+  const exploreTarget = Math.round(bounded(settings.exploreCount, 1, 2, 2));
+  const candidates = items.filter((x) => ['deep', 'skim'].includes(x.verdict) && !x.hidden);
+  const isExplore = (x) => !['专业', '求职'].includes(x.category);
+  const selected = [];
+  const ids = new Set();
+  const add = (item) => {
+    if (selected.length >= limit || ids.has(item.id)) return;
+    if (item.isVideo && selected.filter((x) => x.isVideo).length >= videoLimit) return;
+    selected.push({ ...item, explore: isExplore(item) });
+    ids.add(item.id);
+  };
+  // A preference can promote an approved skim item, but cannot displace a deep item or revive skip.
+  candidates.filter((x) => x.verdict === 'deep').forEach(add);
+  for (const item of candidates.filter((x) => x.isVideo)) {
+    if (selected.filter((x) => x.isVideo).length >= videoLimit) break;
+    add(item);
+  }
+  for (const item of candidates.filter(isExplore)) {
+    if (selected.filter(isExplore).length >= exploreTarget) break;
+    add(item);
+  }
+  candidates.forEach(add);
+  const order = new Map(items.map((x, i) => [x.id, i]));
+  return selected.sort(
+    (a, b) =>
+      Number(b.verdict === 'deep') - Number(a.verdict === 'deep') ||
+      order.get(a.id) - order.get(b.id),
+  );
 }
 module.exports = {
   readUrl,
@@ -218,6 +248,7 @@ module.exports = {
   normalizeItem,
   discover,
   chooseBrief,
+  selectBrief,
   privateIp,
   cleanItemUrl,
   discoverNews,

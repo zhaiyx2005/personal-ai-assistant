@@ -1,18 +1,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const initSqlJs = require('sql.js');
-const { freshState, id, day } = require('./core.cjs');
+const { freshState, migrateState, SCHEMA_VERSION, id, day } = require('./core.cjs');
 class Store {
   static async open(folder) {
     fs.mkdirSync(folder, { recursive: true });
     const SQL = await initSqlJs();
     const file = path.join(folder, 'assistant.sqlite');
-    let db;
+    let db, loadedFrom;
     for (const candidate of [file, file + '.bak']) {
       try {
         if (fs.existsSync(candidate)) {
           db = new SQL.Database(fs.readFileSync(candidate));
           db.exec('PRAGMA integrity_check');
+          loadedFrom = candidate;
           break;
         }
       } catch {
@@ -27,7 +28,16 @@ class Store {
     const store = new Store();
     Object.assign(store, { db, file, folder });
     const rows = db.exec('SELECT body FROM state WHERE id=1');
-    store.state = rows.length ? JSON.parse(rows[0].values[0][0]) : freshState();
+    const previous = rows.length ? JSON.parse(rows[0].values[0][0]) : null;
+    store.state = previous ? migrateState(previous) : freshState();
+    if (previous && previous.schemaVersion < SCHEMA_VERSION)
+      fs.copyFileSync(
+        loadedFrom,
+        path.join(
+          folder,
+          `before-migrate-v${previous.schemaVersion}-to-v${SCHEMA_VERSION}-${Date.now()}.sqlite`,
+        ),
+      );
     db.run("UPDATE usage SET status='unknown',cost=reserved WHERE status='reserved'");
     for (const r of store.state.runs)
       if (r.status === 'running') {

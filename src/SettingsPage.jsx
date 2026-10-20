@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Save, Plus, Download, Upload, ShieldCheck } from 'lucide-react';
+import { Save, Plus, Download, Upload, ShieldCheck, FolderOpen, FolderInput } from 'lucide-react';
 import { useApp } from './App.jsx';
 import { Button, Field, PageHead, Modal, Tabs, dateText } from './ui.jsx';
 const GAP_LEVELS = [
@@ -70,7 +70,8 @@ export function SettingsPage() {
     [profile, setProfile] = useState({ ...state.profile }),
     [config, setConfig] = useState({ ...settings }),
     [key, setKey] = useState(''),
-    [source, setSource] = useState(null);
+    [source, setSource] = useState(null),
+    [storageTarget, setStorageTarget] = useState(null);
   const set = (k, v) => setConfig((f) => ({ ...f, [k]: v }));
   return (
     <>
@@ -240,17 +241,17 @@ export function SettingsPage() {
                       onChange={(e) => set('urgentDays', +e.target.value)}
                     />
                   </Field>
-                  <Field label="简报条数">
+                  <Field label="每日简报最多展示">
                     <select
                       value={config.briefCount}
                       onChange={(e) => set('briefCount', +e.target.value)}
                     >
-                      {[10, 11, 12, 13, 14, 15].map((n) => (
+                      {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
                         <option key={n}>{n}</option>
                       ))}
                     </select>
                   </Field>
-                  <Field label="其中视频目标数">
+                  <Field label="其中视频最多">
                     <select
                       value={config.videoCount}
                       onChange={(e) => set('videoCount', +e.target.value)}
@@ -259,7 +260,7 @@ export function SettingsPage() {
                       <option>3</option>
                     </select>
                   </Field>
-                  <Field label="其中探索目标数">
+                  <Field label="探索内容优先数">
                     <select
                       value={config.exploreCount}
                       onChange={(e) => set('exploreCount', +e.target.value)}
@@ -269,6 +270,9 @@ export function SettingsPage() {
                     </select>
                   </Field>
                 </div>
+                <p className="muted small">
+                  深读内容优先；视频和探索偏好只作用于通过筛选的内容，不补足数量。当天可以没有推荐。
+                </p>
                 <label className="check-line">
                   <input
                     type="checkbox"
@@ -485,6 +489,25 @@ export function SettingsPage() {
             <Field label="数据目录">
               <code className="path-text">{system.dataDir}</code>
             </Field>
+            <div className="row-actions">
+              <Button icon={FolderOpen} onClick={() => act('storage.open')}>
+                打开数据目录
+              </Button>
+              <Button
+                icon={FolderInput}
+                busy={pending['storage.choose']}
+                onClick={async () => {
+                  const result = await act('storage.choose');
+                  if (result) setStorageTarget(result);
+                }}
+              >
+                更改存放位置
+              </Button>
+            </div>
+            <p className="muted small storage-description">
+              可选择其他磁盘的空文件夹。任务、资料、学习文件、费用账本、本地模型和加密密钥会一并迁移；平台登录和浏览器缓存仍由
+              Windows 用户目录管理。
+            </p>
             <p>
               备份包含个人资料、简历文字、项目快照与练习转写。API
               Key、平台登录信息与临时录音不会进入导出文件。
@@ -502,6 +525,46 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
+      )}
+      {storageTarget && (
+        <Modal
+          title="迁移本地数据"
+          onClose={() => {
+            if (!pending['storage.relocate']) setStorageTarget(null);
+          }}
+        >
+          <Field label="当前目录">
+            <code className="path-text">{system.dataDir}</code>
+          </Field>
+          <Field label="新目录">
+            <code className="path-text">{storageTarget.path}</code>
+          </Field>
+          <p>
+            迁移成功后立即使用新目录，下次启动也会记住。原目录保留为备份，不会覆盖目标位置的已有文件。
+          </p>
+          <p className="muted small">
+            请先结束正在进行的更新或文件处理。迁移完成前请保持软件打开。
+          </p>
+          <div className="form-actions">
+            <Button disabled={pending['storage.relocate']} onClick={() => setStorageTarget(null)}>
+              取消
+            </Button>
+            <Button
+              primary
+              busy={pending['storage.relocate']}
+              onClick={async () => {
+                const result = await act(
+                  'storage.relocate',
+                  storageTarget,
+                  '数据已迁移，新位置已生效',
+                );
+                if (result) setStorageTarget(null);
+              }}
+            >
+              迁移并切换
+            </Button>
+          </div>
+        </Modal>
       )}
       {source && <SourceEditor initial={source} onClose={() => setSource(null)} />}
     </>
