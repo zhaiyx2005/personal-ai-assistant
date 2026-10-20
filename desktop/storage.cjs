@@ -109,18 +109,18 @@ async function saveDataDirectory(root, dataDir) {
 }
 
 function relocateLearningFiles(state, from, to) {
+  const learningRoot = path.resolve(from, 'learning');
+  const relocated = (value) =>
+    typeof value === 'string' && path.isAbsolute(value) && within(path.resolve(value), learningRoot)
+      ? path.join(to, path.relative(from, value))
+      : value;
   for (const subject of state.subjects || []) {
     for (const lesson of subject.lessons || []) {
       for (const [key, value] of Object.entries(lesson.files || {})) {
-        if (
-          typeof value === 'string' &&
-          path.isAbsolute(value) &&
-          within(path.resolve(value), path.resolve(from, 'learning'))
-        ) {
-          lesson.files[key] = path.join(to, path.relative(from, value));
-        }
+        lesson.files[key] = relocated(value);
       }
     }
+    for (const map of subject.maps || []) map.file = relocated(map.file);
   }
 }
 
