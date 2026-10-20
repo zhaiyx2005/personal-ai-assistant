@@ -1,0 +1,137 @@
+{
+  "url": "http://127.0.0.1:4183",
+  "page": "今日",
+  "data": "隔离样例，无付费 API 调用",
+  "results": [
+    {
+      "viewportWidth": 980,
+      "documentWidth": 980,
+      "overflow": false,
+      "elements": []
+    },
+    {
+      "viewportWidth": 768,
+      "documentWidth": 768,
+      "overflow": false,
+      "elements": []
+    },
+    {
+      "viewportWidth": 390,
+      "documentWidth": 478,
+      "overflow": true,
+      "elements": [
+        {
+          "tag": "DIV",
+          "class": "top-actions",
+          "text": "搜索任务、笔记或资料…Ctrl K",
+          "left": 154.77,
+          "right": 477.77,
+          "width": 323,
+          "minWidth": "auto",
+          "display": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "class": "global-search",
+          "text": "搜索任务、笔记或资料…Ctrl K",
+          "left": 154.77,
+          "right": 440.77,
+          "width": 286,
+          "minWidth": "auto",
+          "display": "flex"
+        },
+        {
+          "tag": "BUTTON",
+          "class": "icon-button ",
+          "text": "",
+          "left": 447.77,
+          "right": 477.77,
+          "width": 30,
+          "minWidth": "auto",
+          "display": "flex"
+        },
+        {
+          "tag": "svg",
+          "class": "lucide lucide-sun",
+          "text": "",
+          "left": 453.77,
+          "right": 471.77,
+          "width": 18,
+          "minWidth": "auto",
+          "display": "block"
+        },
+        {
+          "tag": "circle",
+          "class": null,
+          "text": "",
+          "left": 459.77,
+          "right": 465.77,
+          "width": 6,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 457.46,
+          "right": 458.52,
+          "width": 1.06,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 467.01,
+          "right": 468.07,
+          "width": 1.06,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 455.27,
+          "right": 456.77,
+          "width": 1.5,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 468.77,
+          "right": 470.27,
+          "width": 1.5,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 457.46,
+          "right": 458.52,
+          "width": 1.06,
+          "minWidth": "0px",
+          "display": "inline"
+        },
+        {
+          "tag": "path",
+          "class": null,
+          "text": "",
+          "left": 467.01,
+          "right": 468.07,
+          "width": 1.06,
+          "minWidth": "0px",
+          "display": "inline"
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
