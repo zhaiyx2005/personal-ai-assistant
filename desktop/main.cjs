@@ -454,8 +454,14 @@ app
   .whenReady()
   .then(async () => {
     app.setAppUserModelId('local.personal.assistant');
+    if (process.argv.includes('--smoke') && !process.env.ASSISTANT_DATA_DIR)
+      throw Error('冒烟测试必须通过 ASSISTANT_DATA_DIR 指定隔离数据目录');
     globalThis.fetch = net.fetch.bind(net);
     store = await Store.open(configuredDataDirectory(configurationRoot));
+    if (process.argv.includes('--smoke')) {
+      store.state.settings.autoRefresh = false;
+      store.state.newsMeta.day = day();
+    }
     const keyfile = path.join(store.folder, 'api-key.bin');
     try {
       if (fs.existsSync(keyfile)) key = safeStorage.decryptString(fs.readFileSync(keyfile));
@@ -547,9 +553,11 @@ app
           );
           const jump = async (selector, text) => {
             await win.webContents.executeJavaScript(
-              `[...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => b.textContent.includes(${JSON.stringify(text)}))?.click()`,
+              `(() => { const button = [...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => b.textContent.includes(${JSON.stringify(text)})); if (!button) throw Error('找不到冒烟测试导航：' + ${JSON.stringify(text)}); button.click(); })()`,
             );
             await new Promise((r) => setTimeout(r, 500));
+            if (await win.webContents.executeJavaScript(`!!document.querySelector('.fatal')`))
+              throw Error(`页面渲染失败：${text}`);
           };
           await jump('.sidebar-bottom button', '设置');
           fs.writeFileSync(
@@ -566,6 +574,64 @@ app
             path.join(folder, 'page-brief.png'),
             (await win.webContents.capturePage()).toPNG(),
           );
+          await jump('nav button', '学习');
+          for (const theme of ['dark', 'light']) {
+            await service.action('settings.save', { theme });
+            for (let attempt = 0; attempt < 30; attempt++) {
+              if (
+                await win.webContents.executeJavaScript(
+                  `document.documentElement.dataset.theme === ${JSON.stringify(theme)}`,
+                )
+              )
+                break;
+              if (attempt === 29) throw Error(`学习页未切换到 ${theme} 主题`);
+              await new Promise((r) => setTimeout(r, 100));
+            }
+            await win.webContents.executeJavaScript(`document.fonts.ready.then(() => true)`);
+            fs.writeFileSync(
+              path.join(folder, `page-learn-${theme}.png`),
+              (await win.webContents.capturePage()).toPNG(),
+            );
+          }
+          if (process.argv.includes('--learn-check')) {
+            const files = await win.webContents.executeJavaScript(`(async () => {
+              const snapshot = await window.assistant.invoke('snapshot');
+              if (!snapshot.ok) throw Error(snapshot.error);
+              const subject = snapshot.data.state.subjects[0];
+              const lesson = subject?.lessons[0];
+              if (!lesson) throw Error('学习验收需要预先准备隔离课程样例');
+              const result = await window.assistant.invoke('learn.pdf', {subjectId:subject.id,lessonId:lesson.id});
+              if (!result.ok) throw Error(result.error);
+              return result.data;
+            })()`);
+            fs.writeFileSync(
+              path.join(folder, 'learning-check.json'),
+              JSON.stringify(files, null, 2),
+            );
+            for (const key of ['pdfCompact', 'pdfLoose']) {
+              if (!fs.readFileSync(files[key]).subarray(0, 5).equals(Buffer.from('%PDF-')))
+                throw Error(`无效的学习 PDF：${key}`);
+            }
+            for (const [label, name] of [
+              ['今日课程', 'lesson'],
+              ['知识清单', 'knowledge'],
+              ['备考计划', 'plan'],
+              ['错题本', 'mistakes'],
+              ['教材', 'materials'],
+            ]) {
+              await jump('.learn-main .tabs button', label);
+              if (
+                !(await win.webContents.executeJavaScript(
+                  `document.querySelector('.learn-main [role="tab"][aria-selected="true"]')?.textContent.includes(${JSON.stringify(label)}) === true`,
+                ))
+              )
+                throw Error(`学习 tab 未选中：${label}`);
+              fs.writeFileSync(
+                path.join(folder, `page-learn-${name}.png`),
+                (await win.webContents.capturePage()).toPNG(),
+              );
+            }
+          }
           await jump('nav button', '今日');
           if (process.argv.includes('--asr-check')) {
             const started = Date.now();
@@ -594,6 +660,11 @@ app
     }
   })
   .catch((e) => {
+    if (process.argv.includes('--smoke')) {
+      console.error(e);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox('个人助手启动失败', String(e.message));
     app.quit();
   });

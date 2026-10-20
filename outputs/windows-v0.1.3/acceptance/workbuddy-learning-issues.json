@@ -1,0 +1,14 @@
+{
+  "emptyStepReasons": {
+    "rejected": false,
+    "issue": "两步都无 why 仍被接收"
+  },
+  "timeout": {
+    "name": "TimeoutError",
+    "message": "The operation was aborted due to timeout"
+  },
+  "htmlAtPdfUrl": {
+    "name": "InvalidPDFException",
+    "message": "Invalid PDF structure."
+  }
+}

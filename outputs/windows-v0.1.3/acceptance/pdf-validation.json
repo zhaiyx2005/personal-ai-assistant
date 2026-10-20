@@ -1,0 +1,26 @@
+{
+  "pdfCompact": {
+    "pages": 3,
+    "characters": 648,
+    "bytes": 120726,
+    "fonts": {
+      "/AAAAAA+MicrosoftYaHei": true,
+      "/BAAAAA+MicrosoftYaHei-Bold": true,
+      "/CAAAAA+SimSun": true,
+      "Type3 glyph procedures": true
+    },
+    "chineseTextVerified": true
+  },
+  "pdfLoose": {
+    "pages": 3,
+    "characters": 648,
+    "bytes": 128671,
+    "fonts": {
+      "/AAAAAA+MicrosoftYaHei": true,
+      "/BAAAAA+MicrosoftYaHei-Bold": true,
+      "/CAAAAA+SimSun": true,
+      "Type3 glyph procedures": true
+    },
+    "chineseTextVerified": true
+  }
+}
