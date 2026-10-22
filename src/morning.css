@@ -1,0 +1,80 @@
+.morning-report {
+  max-width: 960px;
+}
+.morning-report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.morning-report-heading h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.morning-report-heading > span,
+.morning-source,
+.morning-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.9;
+  font-variant-numeric: tabular-nums;
+}
+.morning-note {
+  margin: 12px 0 20px;
+}
+.run-status > .morning-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.morning-items {
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+}
+.morning-items > li {
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.morning-source {
+  margin: 0 0 8px;
+}
+.morning-items h3 {
+  font-size: 19px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.morning-item-actions {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.morning-item-actions details {
+  flex: 1;
+  min-width: 0;
+}
+.morning-item-actions summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.morning-item-actions details p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.morning-item-actions > .button {
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .app-shell[data-page='morning'] .app-footer,
+  .app-shell[data-page='morning'] .app-footer button,
+  .app-shell:has(.morning-settings) .app-footer,
+  .app-shell:has(.morning-settings) .app-footer button {
+    font-size: 11px;
+  }
+  .morning-item-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

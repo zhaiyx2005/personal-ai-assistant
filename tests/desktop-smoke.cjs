@@ -8,6 +8,7 @@ const { Store } = require('../desktop/store.cjs');
 const { Service } = require('../desktop/service.cjs');
 const learn = require('../desktop/learn.cjs');
 const { day, newTask, confirmTasks } = require('../desktop/core.cjs');
+const { morningWindow } = require('../desktop/morning-news.cjs');
 
 async function run() {
   const root = path.resolve(__dirname, '..');
@@ -20,6 +21,27 @@ async function run() {
   store.state.sources = [];
   store.state.newsSources = [];
   store.state.newsMeta.day = day();
+  const window = morningWindow();
+  store.state.newsMeta.morningReport = {
+    day: window.today,
+    date: window.date,
+    createdAt: new Date().toISOString(),
+    undated: 2,
+    outside: 1,
+    partial: false,
+    items: [
+      {
+        id: 'morning-smoke',
+        title: '晨报验收样例：北京时间日期核验',
+        source: '隔离测试材料',
+        url: 'https://fixture.test/morning',
+        publishedAt: new Date(window.start + 12 * 3600000).toISOString(),
+        summary:
+          '这是隔离冒烟测试使用的界面样例，用于核对中文摘要、来源、发布时间和原文入口，不是真实新闻。',
+        evidence: '验收材料：仅收录上一天北京时间00:00至24:00发布的条目，缺少日期的结果不收录。',
+      },
+    ],
+  };
   const service = new Service(store, {
     getKey: () => '',
     json: async () => assert.fail('冒烟测试不调用付费 API'),
@@ -171,6 +193,8 @@ async function run() {
     'desktop-light',
     'page-settings',
     'page-gaps',
+    'page-morning',
+    'page-morning-settings',
     'page-brief',
     'page-learn-dark',
     'page-learn-light',

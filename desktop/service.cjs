@@ -14,6 +14,7 @@ const {
   validDay,
 } = require('./core.cjs');
 const learn = require('./learn.cjs');
+const { MorningNews } = require('./morning-news.cjs');
 const { redactSecrets } = require('./files.cjs');
 const {
   discover,
@@ -32,6 +33,11 @@ class Service {
     this.controllers = new Map();
     this.newsCache = new Map();
     this.discoverNews = discoverNews;
+    this.morningNews = new MorningNews(this);
+    if (store.state.newsMeta.morningRun?.status === 'running') {
+      store.state.newsMeta.morningRun.status = 'interrupted';
+      store.state.newsMeta.morningRun.stage = '上次关闭时晨报生成中断，将在允许时间重试';
+    }
     rollover(store.state);
     store.save();
   }
@@ -311,6 +317,8 @@ class Service {
       }
       case 'news.refresh':
         return this.refreshNews(!!p.force);
+      case 'morning.refresh':
+        return this.morningNews.start();
       case 'news.read': {
         const item = this.requireItem('news', p.id);
         return this.readNews(item);

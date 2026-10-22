@@ -21,6 +21,10 @@ function freshState() {
       videoCount: 3,
       exploreCount: 2,
       autoRefresh: true,
+      morningNewsEnabled: true,
+      morningNewsAutoStart: true,
+      morningNewsCount: 8,
+      morningNewsTopics: ['国内重要新闻', '国际重要新闻', 'AI与软件', '游戏行业'],
       model: 'deepseek-flash',
       inputPrice: 2,
       outputPrice: 8,
@@ -341,18 +345,26 @@ function validateSettings(input, current) {
     ['briefCount', 1, 30],
     ['videoCount', 2, 3],
     ['exploreCount', 1, 2],
+    ['morningNewsCount', 1, 20],
   ])
     if (k in input) {
       const value = bounded(input[k], min, max, current[k]);
-      out[k] = ['briefCount', 'videoCount', 'exploreCount'].includes(k) ? Math.round(value) : value;
+      out[k] = ['briefCount', 'videoCount', 'exploreCount', 'morningNewsCount'].includes(k)
+        ? Math.round(value)
+        : value;
     }
-  for (const k of ['autoRefresh']) if (typeof input[k] === 'boolean') out[k] = input[k];
+  for (const k of ['autoRefresh', 'morningNewsEnabled', 'morningNewsAutoStart'])
+    if (typeof input[k] === 'boolean') out[k] = input[k];
   for (const k of ['blockedTopics', 'blockedDomains', 'followedKeywords'])
     if (Array.isArray(input[k]))
       out[k] = input[k]
         .slice(0, 100)
         .map((x) => clean(x, 150))
         .filter(Boolean);
+  if (Array.isArray(input.morningNewsTopics))
+    out.morningNewsTopics = [
+      ...new Set(input.morningNewsTopics.map((x) => clean(x, 50)).filter(Boolean)),
+    ].slice(0, 6);
   return out;
 }
 function publicUrl(raw) {

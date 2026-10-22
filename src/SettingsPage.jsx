@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Save, Plus, Download, Upload, ShieldCheck, FolderOpen, FolderInput } from 'lucide-react';
 import { useApp } from './App.jsx';
 import { Button, Field, PageHead, Modal, Tabs, dateText } from './ui.jsx';
+import { MorningNewsSettings } from './MorningNewsPage.jsx';
 const GAP_LEVELS = [
   ['have', '做过'],
   ['partial', '了解不熟'],
@@ -64,9 +65,9 @@ function GapEditor() {
     </div>
   );
 }
-export function SettingsPage() {
+export function SettingsPage({ initialTab = '个人资料' }) {
   const { state, data, settings, system, act, pending } = useApp();
-  const [tab, setTab] = useState('个人资料'),
+  const [tab, setTab] = useState(initialTab),
     [profile, setProfile] = useState({ ...state.profile }),
     [config, setConfig] = useState({ ...settings }),
     [key, setKey] = useState(''),
@@ -77,11 +78,12 @@ export function SettingsPage() {
     <>
       <PageHead title="设置" description="让助手理解你，也让每一次获取与调用都在你的控制之内。" />
       <Tabs
-        items={['个人资料', '能力自评', '模型与预算', '来源管理', '本地数据']}
+        items={['个人资料', '能力自评', '模型与预算', '晨报推送', '来源管理', '本地数据']}
         value={tab}
         onChange={setTab}
       />
       {tab === '能力自评' && <GapEditor />}
+      {tab === '晨报推送' && <MorningNewsSettings />}
       {tab === '个人资料' && (
         <form
           className="settings-form"

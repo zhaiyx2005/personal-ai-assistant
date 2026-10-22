@@ -9,6 +9,10 @@ const {
   protocol,
   net,
   nativeImage,
+  Notification,
+  Tray,
+  Menu,
+  powerMonitor,
 } = require('electron');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -18,6 +22,7 @@ const crypto = require('node:crypto');
 const { Store } = require('./store.cjs');
 const { AI } = require('./ai.cjs');
 const { Service } = require('./service.cjs');
+const { MorningRuntime } = require('./morning-runtime.cjs');
 const { Media } = require('./media.cjs');
 const { day, id, publicUrl, safeRestore } = require('./core.cjs');
 const { readDocument, scanProject } = require('./files.cjs');
@@ -38,13 +43,15 @@ let win,
   store,
   service,
   key = '',
-  media;
+  media,
+  morningRuntime;
 let storageBusy = false,
   activeActions = 0,
   storageChoice = null;
 const browsers = new Map();
 const notify = (m) => {
   if (win && !win.isDestroyed()) win.webContents.send('assistant:changed', m);
+  if (m.type === 'morning-ready') morningRuntime?.push(m);
 };
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -188,7 +195,14 @@ async function desktopAction(name, p) {
         profileDir: configurationRoot,
         version: app.getVersion(),
         platform: process.platform,
+        background: process.argv.includes('--background'),
+        morning: morningRuntime?.info(),
       };
+    case 'settings.save': {
+      const result = await service.action(name, p);
+      morningRuntime?.sync();
+      return result;
+    }
     case 'storage.choose': {
       if (service.controllers.size) throw Error('请先完成或取消正在运行的更新，再更改存储位置。');
       const chosen = await dialog.showOpenDialog(win, {
@@ -486,7 +500,7 @@ app
       callback(permission === 'media' && wc === win?.webContents),
     );
     win = new BrowserWindow({
-      show: !process.argv.includes('--smoke'),
+      show: !process.argv.includes('--smoke') && !process.argv.includes('--background'),
       width: 1512,
       height: 970,
       minWidth: 980,
@@ -523,6 +537,18 @@ app
     if (process.env.ASSISTANT_DEV_URL === 'http://127.0.0.1:5173')
       await win.loadURL(process.env.ASSISTANT_DEV_URL);
     else await win.loadURL('assistant://app/');
+    morningRuntime = new MorningRuntime(
+      { app, Tray, Menu, Notification, powerMonitor },
+      {
+        getService: () => service,
+        getWindow: () => win,
+        storageBusy: () => storageBusy,
+        send: notify,
+        testMode: process.argv.includes('--smoke'),
+      },
+    );
+    morningRuntime.start();
+    notify({ type: 'state' });
     if (process.argv.includes('--smoke')) {
       const folder = path.resolve(store.folder, 'smoke-results');
       fs.mkdirSync(folder, { recursive: true });
@@ -567,6 +593,22 @@ app
           await jump('.tabs button', '能力自评');
           fs.writeFileSync(
             path.join(folder, 'page-gaps.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await jump('nav button', '昨日晨报');
+          fs.writeFileSync(
+            path.join(folder, 'page-morning.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await jump('.head-actions button', '晨报设置');
+          if (
+            !(await win.webContents.executeJavaScript(
+              `document.body.innerText.includes('08:00 昨日晨报')`,
+            ))
+          )
+            throw Error('晨报设置入口未打开正确的设置页');
+          fs.writeFileSync(
+            path.join(folder, 'page-morning-settings.png'),
             (await win.webContents.capturePage()).toPNG(),
           );
           await jump('nav button', '简报');
@@ -670,5 +712,6 @@ app
   });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
-  for (const controller of service?.controllers.values() || []) controller.abort();
+  morningRuntime?.stop();
+  for (const controller of service?.controllers.values() || []) controller.abort('quit');
 });

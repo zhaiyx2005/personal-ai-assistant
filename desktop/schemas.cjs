@@ -10,6 +10,7 @@ const RULES = {
   视频知识点: { summary: 'string', points: 'array', reason: 'string', uncertainties: 'strings' },
   每日精选摘要: { items: 'array' },
   每日筛选: { items: 'array' },
+  昨日新闻晨报: { items: 'array' },
   视频选择: { analyze: 'boolean', reason: 'string' },
   简历对照: { summary: 'string', changes: 'array', questions: 'strings', tasks: 'array' },
   项目岗位改进: { summary: 'string', strengths: 'strings', suggestions: 'array', tasks: 'array' },

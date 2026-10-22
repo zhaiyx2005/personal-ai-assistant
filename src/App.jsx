@@ -24,11 +24,13 @@ import { PracticePage } from './PracticePage.jsx';
 import { SettingsPage } from './SettingsPage.jsx';
 import { TodayPage } from './TodayPage.jsx';
 import { LearnPage } from './LearnPage.jsx';
+import { MorningNewsPage } from './MorningNewsPage.jsx';
 const Ctx = createContext();
 export const useApp = () => useContext(Ctx);
 const NAV = [
   ['today', '今日', Home],
   ['brief', '信息简报', FileText],
+  ['morning', '昨日晨报', FileText],
   ['learn', '学习', BookOpen],
   ['career', '求职中心', Briefcase],
   ['plans', '目标与计划', Target],
@@ -42,6 +44,7 @@ export default function App() {
   const [data, setData] = useState(null),
     [system, setSystem] = useState({}),
     [page, setPage] = useState('today'),
+    [settingsTab, setSettingsTab] = useState('个人资料'),
     [error, setError] = useState(''),
     [pending, setPending] = useState({}),
     [toasts, setToasts] = useState([]),
@@ -92,6 +95,7 @@ export default function App() {
     reload();
     return window.assistant?.onChange((m) => {
       if (m.type === 'state') reload();
+      if (m.type === 'navigate' && ['morning', 'today'].includes(m.page)) setPage(m.page);
       if (m.type === 'asr-progress') setSystem((x) => ({ ...x, asrProgress: m }));
     });
   }, [reload]);
@@ -102,6 +106,7 @@ export default function App() {
     localStorage.setItem('assistant-theme', theme);
     if (!autoloaded.current) {
       autoloaded.current = true;
+      if (system.background) return;
       if (
         data.state.settings.autoRefresh &&
         !data.state.runs.some((r) => r.kind === 'daily' && r.date === today())
@@ -109,7 +114,7 @@ export default function App() {
         act('brief.refresh');
       if (data.state.newsMeta?.day !== today()) act('news.refresh');
     }
-  }, [data]);
+  }, [data, act, system.background]);
   useEffect(() => {
     const listener = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -124,8 +129,9 @@ export default function App() {
     const timer = setInterval(reload, 60000);
     return () => clearInterval(timer);
   }, [reload]);
-  const go = (name) => {
+  const go = (name, tab = '个人资料') => {
     setPage(name);
+    if (name === 'settings') setSettingsTab(tab);
     setMenu(false);
   };
   if (!data)
@@ -161,7 +167,7 @@ export default function App() {
   const label = page === 'settings' ? '设置' : NAV.find((n) => n[0] === page)?.[1];
   return (
     <Ctx.Provider value={context}>
-      <div className="app-shell">
+      <div className="app-shell" data-page={page}>
         <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="主导航">
           <div className="brand">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -235,6 +241,8 @@ export default function App() {
               <TodayPage />
             ) : page === 'brief' ? (
               <BriefPage />
+            ) : page === 'morning' ? (
+              <MorningNewsPage />
             ) : page === 'learn' ? (
               <LearnPage />
             ) : page === 'plans' ? (
@@ -244,7 +252,7 @@ export default function App() {
             ) : page === 'practice' ? (
               <PracticePage />
             ) : (
-              <SettingsPage />
+              <SettingsPage initialTab={settingsTab} />
             )}
           </main>
           <footer className="app-footer">
