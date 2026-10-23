@@ -134,7 +134,7 @@ test('费用与数量设置受硬上限约束，网络链接不能指向内网�
   assert.equal(
     validateSettings({ monthlyBudget: 999, videoCount: 99, briefCount: 0 }, freshState().settings)
       .monthlyBudget,
-    10,
+    50,
   );
   for (const u of [
     'file:///C:/x',

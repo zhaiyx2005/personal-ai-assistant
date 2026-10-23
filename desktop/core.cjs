@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { freshOrg, legacyOrg, mergeOrg, migratedNewsBot } = require('./office/org.cjs');
 const id = () => randomUUID();
 const day = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -8,14 +9,19 @@ const clean = (s, max = 10000) =>
   String(s ?? '')
     .slice(0, max)
     .trim();
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 function freshState() {
   return {
     schemaVersion: SCHEMA_VERSION,
+    org: freshOrg(),
+    bots: [],
+    deliveries: [],
+    reviews: [],
+    audit: [],
     settings: {
       theme: 'dark',
       dailyMinutes: 360,
-      monthlyBudget: 10,
+      monthlyBudget: 22,
       urgentDays: 3,
       briefCount: 12,
       videoCount: 3,
@@ -224,6 +230,20 @@ function migrateState(data) {
   state.settings = validateSettings(state.settings, state.settings);
   state.profile = { ...defaults.profile, ...(object(data.profile) ? data.profile : {}) };
   state.newsMeta = { ...defaults.newsMeta, ...(object(data.newsMeta) ? data.newsMeta : {}) };
+  if (data.schemaVersion < 4) {
+    // Older releases allowed 0..10; never lift the user's previous limit.
+    state.settings.monthlyBudget = bounded(data.settings.monthlyBudget, 0, 10, 10);
+    state.org = legacyOrg(state.settings.monthlyBudget);
+    state.bots = [migratedNewsBot(state.settings)];
+    state.deliveries = [];
+    state.reviews = [];
+    state.audit = [];
+  } else {
+    state.org = mergeOrg(
+      data.org,
+      state.bots.map((bot) => bot.id),
+    );
+  }
   return state;
 }
 function newTask(input) {
@@ -340,7 +360,7 @@ function validateSettings(input, current) {
   out.asrModel = ASR_MODELS.includes(out.asrModel) ? out.asrModel : ASR_MODELS[0];
   for (const [k, min, max] of [
     ['dailyMinutes', 30, 1440],
-    ['monthlyBudget', 0, 10],
+    ['monthlyBudget', 0, 50],
     ['urgentDays', 0, 30],
     ['briefCount', 1, 30],
     ['videoCount', 2, 3],

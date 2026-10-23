@@ -193,12 +193,12 @@ test('禁用自动晨报不触发，未配置密钥会给出明确原因', async
   assert.equal(f.calls.length, 0);
 });
 
-test('设置和晨报可随现有数据库恢复，版本保持3，不增加顶层集合', () => {
+test('设置和晨报可随当前数据版本恢复，原晨报内容保留', () => {
   const original = freshState();
   delete original.settings.morningNewsEnabled;
   original.newsMeta.morningReport = { day: '2026-10-22', date: '2026-10-21', items: [result()] };
   const restored = migrateState(JSON.parse(JSON.stringify(original)));
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(restored.schemaVersion, SCHEMA_VERSION);
   assert.equal(restored.settings.morningNewsEnabled, true);
   assert.deepEqual(restored.newsMeta.morningReport, original.newsMeta.morningReport);
   assert.deepEqual(Object.keys(restored).sort(), Object.keys(original).sort());

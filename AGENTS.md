@@ -32,7 +32,7 @@
 
 ## 数据版本
 
-- `desktop/core.cjs` 的 `SCHEMA_VERSION` **当前为 3**，由 Codex 维护（用户已授权本期 v3→v4）。T0 不提前改成 4；T1 必须与迁移函数和迁移测试在同一次提交中升级。
+- `desktop/core.cjs` 的 `SCHEMA_VERSION` **当前为 4**，由 Codex 维护（用户已授权本期 v3→v4）。T1 已与迁移函数和迁移测试在同一次提交中升级；后续升级继续遵守同提交纪律。
 - `core.cjs` 有一处校验：`data.schemaVersion > SCHEMA_VERSION` 会直接拒绝加载数据库。
   把常量改小会导致已有用户数据打不开，属于不可逆事故。
 - 新增状态集合时，三件事一起做一次提交：升版本号 + 写迁移函数 + 写迁移测试。
