@@ -1,3 +1,4 @@
+const { assertAction } = require('./contracts.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {
@@ -86,6 +87,10 @@ class Service {
     return added;
   }
   async action(name, p = {}) {
+    assertAction(name, p);
+    return this.#dispatch(name, p);
+  }
+  async #dispatch(name, p) {
     switch (name) {
       case 'snapshot':
         return this.snapshot();

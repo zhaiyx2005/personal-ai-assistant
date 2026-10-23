@@ -1,3 +1,4 @@
+const { assertAction, fromRenderer } = require('./contracts.cjs');
 const {
   app,
   BrowserWindow,
@@ -184,6 +185,7 @@ async function installMedia() {
   return { ok: true, hash: actual };
 }
 async function desktopAction(name, p) {
+  assertAction(name, p);
   switch (name) {
     case 'system.info':
       return {
@@ -536,7 +538,10 @@ app
       if (storageBusy) return { ok: false, error: '正在迁移本地数据，请稍候。' };
       activeActions++;
       try {
-        return { ok: true, data: await desktopAction(String(name), payload) };
+        return {
+          ok: true,
+          data: await fromRenderer(event, win.webContents, String(name), payload, desktopAction),
+        };
       } catch (e) {
         return { ok: false, error: String(e.message || e).slice(0, 1200) };
       } finally {
