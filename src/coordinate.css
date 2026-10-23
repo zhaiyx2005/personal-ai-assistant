@@ -746,6 +746,14 @@
   }
 }
 @media (max-width: 600px) {
+  .global-search {
+    width: 32px;
+    flex: 0 0 32px;
+  }
+  .top-actions {
+    flex-shrink: 0;
+  }
+
   :root {
     --gutter: 20px;
   }

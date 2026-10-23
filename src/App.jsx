@@ -15,6 +15,7 @@ import {
   X,
   Menu,
   BookOpen,
+  Wallet,
 } from 'lucide-react';
 import { Button, IconButton, Empty, Modal, Field, minutes } from './ui.jsx';
 import { BriefPage } from './BriefPage.jsx';
@@ -24,6 +25,8 @@ import { PracticePage } from './PracticePage.jsx';
 import { SettingsPage } from './SettingsPage.jsx';
 import { TodayPage } from './TodayPage.jsx';
 import { LearnPage } from './LearnPage.jsx';
+import { LedgerPage } from './LedgerPage.jsx';
+import './team.css';
 import { MorningNewsPage } from './MorningNewsPage.jsx';
 const Ctx = createContext();
 export const useApp = () => useContext(Ctx);
@@ -35,6 +38,7 @@ const NAV = [
   ['career', '求职中心', Briefcase],
   ['plans', '目标与计划', Target],
   ['practice', '面试练习', MessagesSquare],
+  ['ledger', '账本', Wallet],
 ];
 export const today = () => {
   const d = new Date();
@@ -95,7 +99,7 @@ export default function App() {
     reload();
     return window.assistant?.onChange((m) => {
       if (m.type === 'state') reload();
-      if (m.type === 'navigate' && ['morning', 'today'].includes(m.page)) setPage(m.page);
+      if (m.type === 'navigate' && NAV.some(([key]) => key === m.page)) setPage(m.page);
       if (m.type === 'asr-progress') setSystem((x) => ({ ...x, asrProgress: m }));
     });
   }, [reload]);
@@ -249,6 +253,8 @@ export default function App() {
               <PlansPage />
             ) : page === 'career' ? (
               <CareerPage />
+            ) : page === 'ledger' ? (
+              <LedgerPage />
             ) : page === 'practice' ? (
               <PracticePage />
             ) : (

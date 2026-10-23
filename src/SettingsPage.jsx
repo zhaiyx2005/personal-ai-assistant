@@ -224,11 +224,11 @@ export function SettingsPage({ initialTab = '个人资料' }) {
                       onChange={(e) => set('dailyMinutes', +e.target.value)}
                     />
                   </Field>
-                  <Field label="每月费用上限（元，最多10）">
+                  <Field label="每月费用上限（元，0～50）">
                     <input
                       type="number"
                       min="0"
-                      max="10"
+                      max="50"
                       step="0.1"
                       value={config.monthlyBudget}
                       onChange={(e) => set('monthlyBudget', +e.target.value)}

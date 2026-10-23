@@ -707,6 +707,36 @@ app
             );
             console.log('ASR check passed', asr.text);
           }
+          await jump('nav button', '账本');
+          for (const theme of ['dark', 'light']) {
+            await service.action('settings.save', { theme });
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            fs.writeFileSync(
+              path.join(folder, `page-ledger-${theme}.png`),
+              (await win.webContents.capturePage()).toPNG(),
+            );
+          }
+          win.setMinimumSize(360, 600);
+          win.setContentSize(390, 844);
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          const ledgerWidth = await win.webContents.executeJavaScript(
+            `({width:innerWidth,scroll:document.documentElement.scrollWidth,unknown:document.body.innerText.includes('未知'),overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).slice(0,15)})`,
+          );
+          fs.writeFileSync(path.join(folder, 'ledger-width.json'), JSON.stringify(ledgerWidth));
+          fs.writeFileSync(
+            path.join(folder, 'ledger-before-check.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          if (
+            ledgerWidth.width !== 390 ||
+            ledgerWidth.scroll > ledgerWidth.width ||
+            !ledgerWidth.unknown
+          )
+            throw Error('账本窄屏或未知余额显示错误');
+          fs.writeFileSync(
+            path.join(folder, 'page-ledger-narrow.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
           console.log('Desktop smoke passed');
           app.quit();
         } catch (e) {
