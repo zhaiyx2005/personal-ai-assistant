@@ -1,3 +1,4 @@
+const { record } = require('./audit.cjs');
 const { currentExecution, withExecution } = require('./context.cjs');
 const { validate } = require('./instructions.cjs');
 const TOOLS = Object.freeze({
@@ -76,8 +77,16 @@ class Gate {
     return ctx;
   }
   async call(name, fn) {
-    this.assertCan(name);
-    return fn();
+    let outcome = 'denied-or-failed';
+    try {
+      this.assertCan(name);
+      const value = await fn();
+      outcome = 'complete';
+      return value;
+    } finally {
+      record(this.service, name, outcome);
+      this.service.store.save();
+    }
   }
 }
 module.exports = { Gate, TOOLS };

@@ -17,7 +17,7 @@ function fixture() {
   s.org.wallets.pool -= 6;
   s.org.wallets['bot:a'] = 3;
   s.org.wallets['bot:b'] = 3;
-  return { s, gate: new Gate({ s }) };
+  return { s, gate: new Gate({ s, store: { save() {} } }) };
 }
 test('员工交错await身份隔离，不能调用确认/业务写入或接管另一身份', async () => {
   const { s, gate } = fixture();

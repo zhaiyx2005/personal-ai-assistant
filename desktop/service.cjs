@@ -1,3 +1,5 @@
+const { record } = require('./office/audit.cjs');
+const { currentExecution, withExecution } = require('./office/context.cjs');
 const roster = require('./office/roster.cjs');
 const { BotController } = require('./bot/controller.cjs');
 const { KIND_REGISTRY } = require('./bot/kinds/index.cjs');
@@ -127,8 +129,24 @@ class Service {
     return added;
   }
   async action(name, p = {}) {
-    assertAction(name, p);
-    return this.#dispatch(name, p);
+    return withExecution(
+      { ...(currentExecution() || { actor: 'boss' }), action: name },
+      async () => {
+        try {
+          assertAction(name, p);
+          return await this.#dispatch(name, p);
+        } catch (error) {
+          if (
+            currentExecution()?.actor !== 'boss' ||
+            /^(bot|delivery|salary|overtime|trainer|secretary|balance)\./.test(name)
+          ) {
+            record(this, name, 'denied-or-failed');
+            this.store.save();
+          }
+          throw error;
+        }
+      },
+    );
   }
   async #dispatch(name, p) {
     switch (name) {

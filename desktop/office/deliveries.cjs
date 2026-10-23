@@ -1,8 +1,11 @@
+const { record } = require('./audit.cjs');
+const { currentExecution } = require('./context.cjs');
 const { id, clean, publicUrl } = require('../core.cjs');
 function atomic(service, mutate) {
   const before = structuredClone(service.s);
   try {
     const result = mutate();
+    record(service, currentExecution()?.action || 'office.mutate', 'applied');
     service.changed();
     return result;
   } catch (error) {

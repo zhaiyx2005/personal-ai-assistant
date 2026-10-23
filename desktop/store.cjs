@@ -101,8 +101,15 @@ class Store {
   }
 
   save() {
+    const before = this.db.exec('SELECT body FROM state WHERE id=1')[0]?.values[0]?.[0];
     this.db.run('INSERT OR REPLACE INTO state(id,body) VALUES(1,?)', [JSON.stringify(this.state)]);
-    this.persist();
+    try {
+      this.persist();
+    } catch (error) {
+      if (before === undefined) this.db.run('DELETE FROM state WHERE id=1');
+      else this.db.run('UPDATE state SET body=? WHERE id=1', [before]);
+      throw error;
+    }
   }
   ledger() {
     const r = this.db.exec(
