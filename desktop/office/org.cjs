@@ -99,4 +99,6 @@ function migratedNewsBot(settings) {
     archivedAt: '',
   };
 }
-module.exports = { WALLET_KEYS, freshOrg, legacyOrg, mergeOrg, migratedNewsBot };
+const billingMonth = (now = new Date()) =>
+  new Date(Number(now) + 8 * 3600000).toISOString().slice(0, 7);
+module.exports = { WALLET_KEYS, freshOrg, legacyOrg, mergeOrg, migratedNewsBot, billingMonth };

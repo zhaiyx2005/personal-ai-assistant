@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { freshState, migrateState, SCHEMA_VERSION } = require('../desktop/core.cjs');
+const { freshState, migrateState, SCHEMA_VERSION, safeRestore } = require('../desktop/core.cjs');
 const { Store } = require('../desktop/store.cjs');
 function legacy(budget = 10) {
   const state = freshState();
@@ -105,5 +105,69 @@ test('真实SQLite升级前保留v3字节备份，学习记录和费用保留，
   store.db.close();
   store = await Store.open(folder);
   assert.deepEqual(store.state.bots, [bot]);
+  store.db.close();
+});
+
+test('备份恢复保留自定义40元及bot:键，清除过期余额、不修改输入', () => {
+  const state = migrateState(legacy());
+  state.org.budgetTotal = 40;
+  state.org.unallocated = 30;
+  state.org.wallets.boss = 5;
+  state.org.wallets['bot:bot_news'] = 5;
+  state.org.realBalance = 100;
+  state.org.realBalanceAt = '2026-10-23T00:00:00Z';
+  const before = structuredClone(state);
+  const restored = safeRestore(state, { now: new Date('2026-10-23T01:00:00Z') });
+  assert.equal(restored.org.budgetTotal, 40);
+  assert.equal(restored.org.wallets['bot:bot_news'], 5);
+  assert.equal(restored.settings.monthlyBudget, 40);
+  assert.equal(restored.org.realBalance, null);
+  assert.equal(restored.org.realBalanceAt, '');
+  assert.deepEqual(state, before);
+});
+test('跨月恢复不带入旧结转，沿用本机终态审批而非备份令牌', () => {
+  const state = migrateState(legacy());
+  state.org.month = '2026-09';
+  state.org.carryOver.boss = 1;
+  state.reviews = [{ token: 'old', result: { ok: true } }];
+  const currentState = freshState();
+  currentState.reviews = [{ token: 'local', result: { ok: true } }];
+  const restored = safeRestore(state, { currentState, now: new Date('2026-10-31T17:00:00Z') });
+  assert.equal(restored.org.month, '2026-11');
+  assert.deepEqual(restored.org.carryOver, {});
+  assert.deepEqual(restored.reviews, currentState.reviews);
+  assert.notEqual(restored.reviews, currentState.reviews);
+});
+test('恢复中的运行被中断，员工暂停并要求重新确认，不会随导入自动扣费', () => {
+  const state = migrateState(legacy());
+  state.bots[0].status = 'active';
+  state.bots[0].run = { status: 'running' };
+  state.runs = [{ id: 'in-progress', status: 'running' }];
+  state.newsMeta.morningRun = { status: 'running' };
+  const restored = safeRestore(state);
+  assert.equal(restored.bots[0].status, 'paused');
+  assert.equal(restored.bots[0].restoreNeedsApproval, true);
+  assert.equal(restored.bots[0].run.status, 'interrupted');
+  assert.equal(restored.runs[0].status, 'interrupted');
+  assert.equal(restored.newsMeta.morningRun.status, 'interrupted');
+  assert.equal(state.bots[0].status, 'active');
+});
+test('备份业务恢复不回退真实SQLite中的本机费用账本', async (t) => {
+  const base = path.resolve('work/migrate-v4-tests');
+  fs.mkdirSync(base, { recursive: true });
+  const folder = fs.mkdtempSync(path.join(base, 'restore-'));
+  t.after(() => {
+    const real = fs.realpathSync(folder);
+    assert.equal(path.dirname(real), fs.realpathSync(base));
+    fs.rmSync(real, { recursive: true, force: true });
+  });
+  const store = await Store.open(folder);
+  const hold = store.reserve('local-paid', 0.2);
+  store.settle(hold, 0.123);
+  const ledger = store.ledger();
+  store.state = safeRestore(legacy(6), { currentState: store.state });
+  store.save();
+  assert.deepEqual(store.ledger(), ledger);
+  assert.equal(store.usage().spent, 0.123);
   store.db.close();
 });

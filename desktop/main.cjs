@@ -432,16 +432,25 @@ async function desktopAction(name, p) {
       if (r.canceled) return null;
       const file = r.filePaths[0];
       if (fs.statSync(file).size > 30_000_000) throw Error('备份超过30MB');
-      const restored = safeRestore(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const originalState = JSON.stringify(store.state);
+      const restored = safeRestore(JSON.parse(fs.readFileSync(file, 'utf8')), {
+        currentState: store.state,
+      });
       const confirm = await dialog.showMessageBox(win, {
         type: 'question',
         buttons: ['取消', '恢复备份'],
         defaultId: 0,
         cancelId: 0,
         message: '恢复将替换当前资料、任务和求职记录。',
-        detail: '当前数据库会保留自动备份；密钥、登录状态与本月费用账本不会被覆盖。',
+        detail: `恢复后月度上限为 ¥${restored.org.budgetTotal.toFixed(2)}，本月已花和预留沿用本机账本。旧月额度将按此配置应用于当前月，不带入旧结转。余额需重新获取，恢复的员工需重新确认后运行。当前数据库保留自动备份，密钥和登录不变。`,
       });
       if (confirm.response !== 1) return null;
+      if (
+        service.controllers.size ||
+        activeActions > 1 ||
+        JSON.stringify(store.state) !== originalState
+      )
+        throw Error('确认期间资料发生变化或有任务运行，请重新选择备份并确认');
       fs.copyFileSync(
         store.file,
         path.join(store.folder, 'before-restore-' + Date.now() + '.sqlite'),

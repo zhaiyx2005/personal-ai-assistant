@@ -1,5 +1,11 @@
 const { randomUUID } = require('node:crypto');
-const { freshOrg, legacyOrg, mergeOrg, migratedNewsBot } = require('./office/org.cjs');
+const {
+  freshOrg,
+  legacyOrg,
+  mergeOrg,
+  migratedNewsBot,
+  billingMonth,
+} = require('./office/org.cjs');
 const id = () => randomUUID();
 const day = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -406,7 +412,7 @@ function publicUrl(raw) {
     throw Error('不读取本地或内网链接');
   return u.href;
 }
-function safeRestore(data) {
+function safeRestore(data, { currentState, now = new Date() } = {}) {
   let migrated;
   try {
     migrated = migrateState(data);
@@ -427,7 +433,32 @@ function safeRestore(data) {
   s.profile = migrated.profile;
   s.settings = validateSettings(migrated.settings, s.settings);
   s.settings.lastDay = '';
-  s.newsMeta = migrated.newsMeta;
+  s.org = mergeOrg(
+    migrated.org,
+    migrated.bots.map((bot) => bot.id),
+  );
+  const month = billingMonth(now);
+  if (s.org.month !== month) s.org.carryOver = {};
+  s.org.month = month;
+  s.org.realBalance = null;
+  s.org.realBalanceAt = '';
+  s.org.realBalanceError = '备份恢复后余额待重新获取';
+  s.settings.monthlyBudget = s.org.budgetTotal;
+  s.bots = structuredClone(migrated.bots);
+  for (const bot of s.bots) {
+    if (['active', 'probation'].includes(bot.status)) bot.status = 'paused';
+    bot.restoreNeedsApproval = true;
+    if (bot.run?.status === 'running') bot.run.status = 'interrupted';
+  }
+  s.runs = structuredClone(migrated.runs);
+  for (const run of s.runs) if (run.status === 'running') run.status = 'interrupted';
+  s.newsMeta = structuredClone(migrated.newsMeta);
+  if (s.newsMeta.morningRun?.status === 'running') s.newsMeta.morningRun.status = 'interrupted';
+  // Local terminal decisions remain authoritative, never replaced by imported tokens.
+  if (currentState) {
+    s.reviews = structuredClone(currentState.reviews || []);
+    s.audit = structuredClone(currentState.audit || []);
+  }
   return s;
 }
 module.exports = {
