@@ -162,6 +162,7 @@ class Store {
       if (carried > 0) org.carryOver[key] = carried / 1e6;
     }
     org.month = month;
+    org.version++;
     org.realBalance = null;
     org.realBalanceAt = '';
     for (const bot of this.state.bots)

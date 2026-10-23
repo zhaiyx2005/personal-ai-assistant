@@ -8,6 +8,7 @@ const { Store } = require('../desktop/store.cjs');
 const { Service } = require('../desktop/service.cjs');
 const learn = require('../desktop/learn.cjs');
 const { day, newTask, confirmTasks } = require('../desktop/core.cjs');
+const { migratedNewsBot } = require('../desktop/office/org.cjs');
 const { morningWindow } = require('../desktop/morning-news.cjs');
 
 async function run() {
@@ -161,6 +162,22 @@ async function run() {
   await service.writeSubjectFiles(subject);
   await service.writeLessonFiles(subject, lesson);
   await service.action('learn.map.generate', { subjectId, lessonId: lesson.id });
+  const draft = migratedNewsBot(store.state.settings);
+  draft.name = '情报员（隔离验收）';
+  draft.revision = 'smoke';
+  store.state.bots = [draft];
+  store.state.deliveries.push({
+    id: 'delivery-smoke',
+    schema: 'news.items.v1',
+    botId: '',
+    day: day(),
+    specVersion: 1,
+    status: 'pending',
+    visibility: 'show',
+    title: '隔离验收交付：来源核验样例',
+    createdAt: new Date().toISOString(),
+    payload: { items: store.state.newsMeta.morningReport.items },
+  });
   store.save();
   store.db.close();
   const env = { ...process.env, ASSISTANT_DATA_DIR: folder };

@@ -33,6 +33,7 @@ test('AI费用按实际token结算，搜索空结果不计费，网络结果未�
   assert.equal(Number(store.usage().spent.toFixed(6)), 0.0006);
   global.fetch = async () => new Response('{"results":[]}', { status: 200 });
   await ai.search('没有结果的测试');
+  assert.equal(JSON.parse(store.ledger()[0].details).price.tool, 0.005);
   assert.equal(Number(store.usage().spent.toFixed(6)), 0.0006);
   global.fetch = async () => {
     throw Error('模拟中断');

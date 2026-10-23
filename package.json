@@ -1,7 +1,7 @@
 {
   "name": "personal-ai-assistant",
   "productName": "个人助手",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "本地优先的个人信息、目标规划与求职助手",
   "author": "Personal Assistant",
@@ -55,6 +55,7 @@
     "files": [
       "dist/**/*",
       "desktop/**/*",
+      "shared/**/*",
       "package.json",
       "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
       "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",

@@ -47,7 +47,11 @@ class AI {
       received = true;
       if (tool) {
         const charged = endpoint.includes('search') ? data.results?.length > 0 : !!data.content;
-        this.store.settle(hold, charged ? price.tool : 0, '搜索/抓取按成功结果保守计费');
+        this.store.settle(
+          hold,
+          charged ? price.tool : 0,
+          JSON.stringify({ price, estimate: '搜索/抓取按成功结果保守计费' }),
+        );
       } else {
         const u = data.usage;
         const valid = (n) => Number.isSafeInteger(n) && n >= 0;

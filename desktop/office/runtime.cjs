@@ -55,6 +55,7 @@ async function runOffice(service, actor, work, { perRun = 0.4, timeoutMs = 60000
       output.apply?.(delivery);
       run.status = 'complete';
     });
+    service.notify?.({ type: 'delivery-ready', deliveryId: delivery.id });
     return { deliveryId: delivery.id, questions: [] };
   } catch (error) {
     run.status = abort.signal.aborted

@@ -9,7 +9,7 @@ function atomic(service, mutate) {
     service.changed();
     return result;
   } catch (error) {
-    service.store.state = before;
+    if (JSON.stringify(service.s) !== JSON.stringify(before)) service.store.state = before;
     throw error;
   }
 }
@@ -66,6 +66,17 @@ function decide(service, p, handlers = {}) {
             existing.add(item.url);
             result.added++;
           }
+        const owner = service.s.bots.find(
+          (bot) => bot.id === d.botId && bot.legacySource === 'morning-news' && bot.takeoverAt,
+        );
+        if (owner)
+          service.s.newsMeta.morningReport = {
+            ...structuredClone(d.payload),
+            day: d.day,
+            createdAt: d.createdAt,
+            deliveryId: d.id,
+            partial: run.status === 'partial',
+          };
       } else if (handlers[d.schema]) result = { ...result, ...handlers[d.schema](d) };
       else throw Error('该输出格式尚不支持采纳');
     }

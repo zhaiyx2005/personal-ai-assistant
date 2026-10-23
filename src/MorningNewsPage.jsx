@@ -51,6 +51,7 @@ function MorningStatus() {
 
 export function MorningNewsPage() {
   const { state, act, pending, go } = useApp();
+  const owner = state.bots.find((bot) => bot.legacySource === 'morning-news' && bot.takeoverAt);
   const report = state.newsMeta?.morningReport;
   const run = state.newsMeta?.morningRun;
   const busy = run?.status === 'running' && state.newsMeta?.morningRun?.finishedAt === undefined;
@@ -59,20 +60,27 @@ export function MorningNewsPage() {
     <>
       <PageHead
         title="昨日晨报"
-        description="每天北京时间08:00开始搜集，整理昨天00:00至24:00发布的新闻。"
+        description={
+          owner
+            ? `已由${owner.name}接管，交付经本人采纳后展示。`
+            : '每天北京时间08:00开始搜集，整理昨天00:00至24:00发布的新闻。'
+        }
       >
         <Button onClick={() => go('settings', '晨报推送')}>晨报设置</Button>
         <Button
           primary
           icon={RefreshCw}
           busy={busy || pending['morning.refresh']}
-          onClick={() => act('morning.refresh')}
+          onClick={async () => {
+            const result = await act('morning.refresh');
+            if (owner && result) go('inbox');
+          }}
         >
           现在生成昨日晨报
         </Button>
       </PageHead>
-      <MorningStatus />
-      {!state.settings.morningNewsEnabled && (
+      {owner ? <Button onClick={() => go('inbox')}>查看待确认交付</Button> : <MorningStatus />}
+      {!owner && !state.settings.morningNewsEnabled && (
         <p className="morning-note">自动晨报已关闭，仍可手动生成。</p>
       )}
       {notification && notification !== 'shown' && notification !== 'pending' && (

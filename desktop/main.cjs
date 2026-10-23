@@ -525,6 +525,8 @@ app
       autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
+        backgroundThrottling: !process.argv.includes('--smoke'),
+        offscreen: process.argv.includes('--smoke'),
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: true,
@@ -725,10 +727,19 @@ app
               (await win.webContents.capturePage()).toPNG(),
             );
           }
+          await jump('nav button', '收件箱');
+          await jump('.delivery-list button', '隔离验收交付');
+          fs.writeFileSync(
+            path.join(folder, 'page-inbox-detail.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          for (const title of ['今日', '求职中心', '目标与计划', '面试练习', '团队'])
+            await jump('nav button', title);
           await jump('.head-actions button', '手写说明书');
           const fields = await win.webContents.executeJavaScript(
             `document.querySelectorAll('.modal input,.modal select,.modal textarea,.modal button').length`,
           );
+          if (fields < 10) throw Error('说明书表单未打开');
           for (let index = 0; index < fields + 2; index++) {
             win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
             win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
@@ -740,6 +751,12 @@ app
             )
               throw Error('说明书表单键盘焦点逃出弹窗');
           }
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const editor = await win.webContents.executeJavaScript(
+            `({visible:document.querySelector('.modal').getBoundingClientRect().height>100,fields:document.querySelectorAll('.modal input').length,rect:document.querySelector('.modal').getBoundingClientRect().toJSON(),overlay:document.querySelector('.overlay').getBoundingClientRect().toJSON(),style:getComputedStyle(document.querySelector('.overlay')).position,top:document.elementFromPoint(innerWidth/2,innerHeight/2)?.outerHTML.slice(0,300)})`,
+          );
+          if (!editor.visible) throw Error('说明书表单不可见');
+          fs.writeFileSync(path.join(folder, 'editor.json'), JSON.stringify(editor));
           fs.writeFileSync(
             path.join(folder, 'page-team-editor.png'),
             (await win.webContents.capturePage()).toPNG(),
@@ -777,6 +794,24 @@ app
             path.join(folder, 'page-ledger-narrow.png'),
             (await win.webContents.capturePage()).toPNG(),
           );
+          for (const page of ['收件箱', '团队']) {
+            await win.webContents.executeJavaScript(
+              `document.querySelector('[aria-label="打开导航"]').click()`,
+            );
+            await jump('nav button', page);
+            const width = await win.webContents.executeJavaScript(
+              `({width:innerWidth,scroll:document.documentElement.scrollWidth})`,
+            );
+            if (width.width !== 390 || width.scroll > width.width)
+              throw Error('新页窄屏溢出：' + page);
+            fs.writeFileSync(
+              path.join(
+                folder,
+                page === '收件箱' ? 'page-inbox-narrow.png' : 'page-team-narrow.png',
+              ),
+              (await win.webContents.capturePage()).toPNG(),
+            );
+          }
           console.log('Desktop smoke passed');
           app.quit();
         } catch (e) {
