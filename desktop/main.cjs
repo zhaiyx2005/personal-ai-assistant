@@ -52,7 +52,7 @@ let storageBusy = false,
 const browsers = new Map();
 const notify = (m) => {
   if (win && !win.isDestroyed()) win.webContents.send('assistant:changed', m);
-  if (m.type === 'morning-ready') morningRuntime?.push(m);
+  if (m.type === 'morning-ready' || m.type === 'delivery-ready') morningRuntime?.push(m);
 };
 if (!app.requestSingleInstanceLock()) {
   app.quit();

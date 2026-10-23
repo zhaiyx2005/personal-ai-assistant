@@ -1,3 +1,4 @@
+const { Scheduler, legacyOwner, eligible } = require('./bot/scheduler.cjs');
 const path = require('node:path');
 
 class MorningRuntime {
@@ -8,6 +9,7 @@ class MorningRuntime {
     this.quitting = false;
     this.onResume = () => this.tick();
     this.startupError = '';
+    this.scheduler = new Scheduler({ getService, storageBusy });
   }
   show(page = 'morning') {
     const win = this.getWindow();
@@ -20,28 +22,38 @@ class MorningRuntime {
   sync() {
     if (this.testMode) return;
     const { app, Tray, Menu } = this.electron;
-    const settings = this.getService().s.settings;
-    if (settings.morningNewsEnabled && !this.tray) {
+    const state = this.getService().s;
+    const settings = state.settings;
+    const count = state.bots.filter(eligible).length;
+    const legacy = !legacyOwner(state) && settings.morningNewsEnabled;
+    const enabled = count > 0 || legacy;
+    if (enabled && !this.tray) {
       this.tray = new Tray(path.join(__dirname, 'assets/icon.ico'));
-      this.tray.setToolTip('个人助手 · 每天08:00生成昨日晨报');
+
       this.tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: '查看昨日晨报', click: () => this.show() },
+          {
+            label: count ? '查看员工产出' : '查看昨日晨报',
+            click: () => this.show(count ? 'inbox' : 'morning'),
+          },
           { label: '打开个人助手', click: () => this.show('today') },
           { type: 'separator' },
-          { label: '退出（停止自动晨报）', click: () => app.quit() },
+          { label: '退出（停止自动任务）', click: () => app.quit() },
         ]),
       );
-      this.tray.on('double-click', () => this.show());
-    } else if (!settings.morningNewsEnabled && this.tray) {
+      this.tray.on('double-click', () => this.show(count ? 'inbox' : 'morning'));
+    } else if (!enabled && this.tray) {
       this.tray.destroy();
       this.tray = null;
     }
+    this.tray?.setToolTip(
+      count ? `个人助手 · ${count} 位员工在编` : '个人助手 · 每天08:00生成昨日晨报',
+    );
     this.startupError = '';
     if (app.isPackaged && process.platform === 'win32') {
       try {
         app.setLoginItemSettings({
-          openAtLogin: !!(settings.morningNewsEnabled && settings.morningNewsAutoStart),
+          openAtLogin: !!(enabled && settings.morningNewsAutoStart),
           path: process.execPath,
           args: ['--background'],
         });
@@ -82,15 +94,29 @@ class MorningRuntime {
   }
   tick() {
     if (this.quitting || this.storageBusy()) return;
-    this.getService()
-      .morningNews.tick()
-      .catch((e) => {
-        this.getService().s.newsMeta.morningSchedulerError = String(e.message).slice(0, 300);
-        this.getService().changed();
-      });
+    return this.scheduler.tick().catch((e) => {
+      this.getService().s.newsMeta.morningSchedulerError = String(e.message).slice(0, 300);
+      this.getService().changed();
+    });
   }
   push(message) {
     if (this.testMode) return;
+    if (message.type === 'delivery-ready') {
+      const { Notification } = this.electron;
+      if (!Notification.isSupported()) return;
+      try {
+        const notice = new Notification({
+          title: '员工产出已送达',
+          body: '点击查看依据，并决定是否采纳。',
+        });
+        this.notification = notice;
+        notice.on('click', () => this.show('inbox'));
+        notice.show();
+      } catch {
+        /* Output is already persisted; notification is best effort. */
+      }
+      return;
+    }
     const svc = this.getService();
     const record = (status) => {
       if (svc.s.newsMeta.morningReport?.date !== message.date) return;
