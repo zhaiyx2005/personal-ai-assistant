@@ -86,10 +86,10 @@ test('真实SQLite升级前保留v3字节备份，学习记录和费用保留，
     fs.rmSync(real, { recursive: true, force: true });
   });
   let store = await Store.open(folder);
-  store.state = legacy(6);
-  store.save();
   const hold = store.reserve('old-cost', 0.2);
   store.settle(hold, 0.123, '旧用量');
+  store.state = legacy(6);
+  store.save();
   const before = fs.readFileSync(store.file);
   store.db.close();
   store = await Store.open(folder);

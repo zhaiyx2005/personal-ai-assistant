@@ -91,6 +91,7 @@ class Service {
         return this.snapshot();
       case 'settings.save':
         this.s.settings = validateSettings(p, this.s.settings);
+        if ('monthlyBudget' in p) this.store.setBudget(this.s.settings.monthlyBudget);
         return this.changed();
       case 'profile.save':
         for (const k of ['name', 'intro', 'interests', 'jobDirection', 'cities'])
