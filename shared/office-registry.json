@@ -1,0 +1,9 @@
+{
+  "kinds": {
+    "news": {
+      "label": "情报员",
+      "schemas": ["news.items.v1"]
+    }
+  },
+  "schemas": ["news.items.v1", "staff.draft.v1", "salary.plan.v1", "overtime.v1", "sec.daily.v1"]
+}
