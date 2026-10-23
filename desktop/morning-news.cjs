@@ -1,22 +1,14 @@
 const { clean, id } = require('./core.cjs');
 const { cleanItemUrl } = require('./sources.cjs');
 
-const HOUR = 3600000;
 const MORNING_CONTROLLER = 'morning-news';
 
 // A fixed UTC+8 window is independent of the computer's timezone and DST.
 function morningWindow(now = new Date()) {
-  const shifted = new Date(Number(now) + 8 * HOUR);
-  const today = shifted.toISOString().slice(0, 10);
-  const end = Date.parse(`${today}T00:00:00+08:00`);
-  return {
-    today,
-    date: new Date(end - 16 * HOUR).toISOString().slice(0, 10),
-    searchAfter: new Date(end - 40 * HOUR).toISOString().slice(0, 10),
-    start: end - 24 * HOUR,
-    end,
-    due: shifted.getUTCHours() >= 8,
-  };
+  const { taskWindow } = require('./bot/window.cjs');
+  const window = taskWindow(now, { type: 'daily', at: '08:00', graceMinutes: 1440 }, 24, true);
+  delete window.slot;
+  return window;
 }
 
 function newsTimestamp(value) {

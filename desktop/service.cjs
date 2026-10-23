@@ -39,6 +39,12 @@ class Service {
       store.state.newsMeta.morningRun.status = 'interrupted';
       store.state.newsMeta.morningRun.stage = '上次关闭时晨报生成中断，将在允许时间重试';
     }
+    for (const bot of store.state.bots) {
+      if (bot.run?.status === 'running') {
+        bot.run.status = 'interrupted';
+        bot.run.stage = '上次关闭时员工运行中断，可重新尝试';
+      }
+    }
     rollover(store.state);
     store.save();
   }
