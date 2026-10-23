@@ -1,3 +1,4 @@
+const { Ledger } = require('./office/ledger.cjs');
 const finance = require('./office/finance.cjs');
 const trainer = require('./office/trainer.cjs');
 const { record } = require('./office/audit.cjs');
@@ -42,6 +43,7 @@ class Service {
     this.controllers = new Map();
     this.botControllers = new Map();
     this.newsCache = new Map();
+    this.balanceLedger = new Ledger(this);
     this.discoverNews = discoverNews;
     this.morningNews = new MorningNews(this);
     if (store.state.newsMeta.morningRun?.status === 'running') {
@@ -157,6 +159,8 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'balance.refresh':
+        return this.balanceLedger.refresh();
       case 'salary.plan':
         return finance.plan(this, p);
       case 'overtime.request':

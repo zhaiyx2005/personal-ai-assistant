@@ -1,5 +1,11 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'balance.refresh': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: {},
+  },
   'salary.plan': {
     effects: { reads: true, writes: true, spends: true, native: false },
     botAllow: false,

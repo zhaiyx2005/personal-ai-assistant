@@ -442,6 +442,8 @@ function safeRestore(data, { currentState, now = new Date() } = {}) {
   s.org.month = month;
   s.org.realBalance = null;
   s.org.realBalanceAt = '';
+  s.org.realBalanceCheckedAt = '';
+  s.org.balancePendingIds = [];
   s.org.realBalanceError = '备份恢复后余额待重新获取';
   s.settings.monthlyBudget = s.org.budgetTotal;
   s.bots = structuredClone(migrated.bots);

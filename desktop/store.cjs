@@ -238,7 +238,10 @@ class Store {
       Date.now() - at < 86400000
     ) {
       const since = this.ledger().filter(
-        (row) => row.status === 'reserved' || Date.parse(row.created) >= at,
+        (row) =>
+          row.status === 'reserved' ||
+          (org.balancePendingIds || []).includes(row.id) ||
+          Date.parse(row.created) >= at,
       );
       if (micros(org.realBalance) - total(since) < requested)
         throw Error('DeepSeek账户余额不足，请充值后再试');

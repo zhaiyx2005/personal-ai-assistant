@@ -268,6 +268,7 @@ async function desktopAction(name, p) {
       if (value) fs.writeFileSync(file, safeStorage.encryptString(value));
       else if (fs.existsSync(file)) fs.unlinkSync(file);
       key = value;
+      service.balanceLedger.invalidate();
       return { keyConfigured: !!key };
     }
     case 'key.test': {

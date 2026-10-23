@@ -10,6 +10,8 @@ function freshOrg() {
     realBalance: null,
     realBalanceAt: '',
     realBalanceError: '',
+    realBalanceCheckedAt: '',
+    balancePendingIds: [],
     carryOver: {},
     feeRate: 0,
     version: 1,
@@ -49,6 +51,12 @@ function mergeOrg(raw, botIds = []) {
   return {
     ...freshOrg(),
     budgetTotal: raw.budgetTotal,
+    version: Number.isSafeInteger(raw.version) && raw.version > 0 ? raw.version : 1,
+    realBalanceCheckedAt:
+      typeof raw.realBalanceCheckedAt === 'string' ? raw.realBalanceCheckedAt.slice(0, 40) : '',
+    balancePendingIds: Array.isArray(raw.balancePendingIds)
+      ? raw.balancePendingIds.filter((x) => typeof x === 'string' && x.length <= 100)
+      : [],
     wallets,
     unallocated,
     carryOver,
