@@ -224,6 +224,7 @@ async function desktopAction(name, p) {
       storageBusy = true;
       let nextStore;
       try {
+        service.flush();
         store.save();
         const copied = await copyDataDirectory(store.folder, storageChoice.path);
         nextStore = await Store.open(copied.directory);
@@ -411,6 +412,7 @@ async function desktopAction(name, p) {
       return { ok: true };
     }
     case 'data.export': {
+      service.flush();
       const r = await dialog.showSaveDialog(win, {
         title: '导出本地数据备份（不含密钥和登录信息）',
         defaultPath: `个人助手备份-${day()}.json`,
@@ -726,6 +728,7 @@ app
   });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  service?.flush();
   morningRuntime?.stop();
   for (const controller of service?.controllers.values() || []) controller.abort('quit');
 });

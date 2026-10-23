@@ -127,7 +127,7 @@ class MorningNews {
       for (const topic of topics.slice(0, 6)) {
         signal.throwIfAborted();
         run.stage = `搜索：${topic}`;
-        svc.changed();
+        svc.progressChanged?.();
         try {
           const query = `${clean(topic, 50)} ${window.date} 新闻 after:${window.searchAfter} before:${window.today}`;
           const found = await svc.ai.search(query, signal);
@@ -143,7 +143,7 @@ class MorningNews {
       signal.throwIfAborted();
       const candidates = morningCandidates(results, window, svc.s.settings);
       run.stage = '核验日期、去重并生成摘要';
-      svc.changed();
+      svc.progressChanged?.();
       const count = Math.min(20, Math.max(1, svc.s.settings.morningNewsCount || 8));
       let items = [];
       if (candidates.items.length) {

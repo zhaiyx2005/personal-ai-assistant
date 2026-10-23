@@ -47,8 +47,27 @@ class Service {
   }
   changed() {
     this.store.save();
+    clearTimeout(this.progressTimer);
+    this.progressTimer = null;
+    this.progressDirty = false;
     this.notify?.({ type: 'state' });
     return this.snapshot();
+  }
+  progressChanged() {
+    this.progressDirty = true;
+    if (this.progressTimer) return;
+    this.progressTimer = setTimeout(() => {
+      try {
+        this.flush();
+      } catch (error) {
+        this.progressTimer = null;
+        this.notify?.({ type: 'save-error', message: clean(error.message, 300) });
+      }
+    }, 400);
+    this.progressTimer.unref?.();
+  }
+  flush() {
+    if (this.progressDirty) return this.changed();
   }
   snapshot() {
     if (rollover(this.s)) this.store.save();
@@ -1126,7 +1145,7 @@ ${JSON.stringify(payload)}`,
     try {
       if (hasKey && this.s.goals.some((g) => g.status === 'active')) {
         run.stage = '每日任务建议';
-        this.changed();
+        this.progressChanged();
         try {
           const plan = await this.ai.json(
             '每日任务建议',
@@ -1134,6 +1153,7 @@ ${JSON.stringify(payload)}`,
             { signal, maxTokens: 1500 },
           );
           this.addSuggestions(plan.tasks || [], '每日重新评估');
+          this.changed();
         } catch (e) {
           run.errors.push({ source: '任务建议', message: clean(e.message, 500) });
         }
@@ -1166,7 +1186,7 @@ ${JSON.stringify(payload)}`,
             } finally {
               saved.checkedAt = new Date().toISOString();
               run.completedSources++;
-              this.changed();
+              this.progressChanged();
             }
           }),
         );
@@ -1175,7 +1195,7 @@ ${JSON.stringify(payload)}`,
       const ranked = rankCandidates(this.visibleCandidates(pool), this.s.settings, gapKeywords, 30);
       run.stage = '判断是否值得读';
       run.message = `从 ${pool.length} 条候选里初筛出 ${ranked.length} 条，正在按缺口判断`;
-      this.changed();
+      this.progressChanged();
       if (hasKey && ranked.length) {
         try {
           triaged = await this.triage(ranked, signal);
@@ -1191,7 +1211,7 @@ ${JSON.stringify(payload)}`,
       skipped = triaged.filter((x) => x.verdict === 'skip').length;
       run.stage = '摘要与读取';
       run.message = `深读 ${deepCount} 条 · 扫一眼 ${selected.length - deepCount} 条 · 略过 ${skipped} 条`;
-      this.changed();
+      this.progressChanged();
       const deepItems = selected.filter((x) => x.verdict === 'deep' && x.body && !x.isVideo);
       if (hasKey && deepItems.length) {
         try {
@@ -1226,7 +1246,7 @@ ${JSON.stringify(payload)}`,
         signal.throwIfAborted();
         run.stage = '视频实际内容分析';
         run.message = item.title;
-        this.changed();
+        this.progressChanged();
         try {
           selected[i] = await this.media.video(item, this.ai, signal);
         } catch (e) {
