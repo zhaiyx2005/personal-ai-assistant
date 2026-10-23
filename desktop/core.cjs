@@ -448,6 +448,7 @@ function safeRestore(data, { currentState, now = new Date() } = {}) {
   for (const bot of s.bots) {
     if (['active', 'probation'].includes(bot.status)) bot.status = 'paused';
     bot.restoreNeedsApproval = true;
+    bot.revision = id();
     if (bot.run?.status === 'running') bot.run.status = 'interrupted';
   }
   s.runs = structuredClone(migrated.runs);

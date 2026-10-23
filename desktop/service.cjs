@@ -1,3 +1,4 @@
+const roster = require('./office/roster.cjs');
 const { BotController } = require('./bot/controller.cjs');
 const { KIND_REGISTRY } = require('./bot/kinds/index.cjs');
 const { decide } = require('./office/deliveries.cjs');
@@ -44,6 +45,7 @@ class Service {
       store.state.newsMeta.morningRun.stage = '上次关闭时晨报生成中断，将在允许时间重试';
     }
     for (const bot of store.state.bots) {
+      bot.revision ||= id();
       if (bot.run?.status === 'running') {
         bot.run.status = 'interrupted';
         bot.run.stage = '上次关闭时员工运行中断，可重新尝试';
@@ -130,6 +132,16 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'bot.save':
+        return roster.save(this, p);
+      case 'bot.approve':
+        return roster.approve(this, p);
+      case 'bot.pause':
+        return roster.transition(this, p, 'pause');
+      case 'bot.resume':
+        return roster.transition(this, p, 'resume');
+      case 'bot.promote':
+        return roster.transition(this, p, 'promote');
       case 'bot.list':
         return structuredClone(this.s.bots);
       case 'bot.run':

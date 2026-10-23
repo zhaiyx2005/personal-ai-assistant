@@ -1,5 +1,42 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'bot.save': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { name: 'string!', kind: 'string!' },
+  },
+  'bot.approve': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: {
+      id: 'string!',
+      baseVersion: 'number!',
+      revision: 'string!',
+      permissions: 'string!',
+      salary: 'number!',
+      takeover: 'boolean',
+    },
+  },
+  'bot.pause': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!', baseVersion: 'number!', revision: 'string!' },
+  },
+  'bot.resume': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!', baseVersion: 'number!', revision: 'string!' },
+  },
+  'bot.promote': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!', baseVersion: 'number!', revision: 'string!' },
+  },
   'bot.list': {
     effects: { reads: true, writes: false, spends: false, native: false },
     botAllow: false,

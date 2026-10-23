@@ -540,10 +540,16 @@ app
       if (storageBusy) return { ok: false, error: '正在迁移本地数据，请稍候。' };
       activeActions++;
       try {
-        return {
-          ok: true,
-          data: await fromRenderer(event, win.webContents, String(name), payload, desktopAction),
-        };
+        const result = await fromRenderer(
+          event,
+          win.webContents,
+          String(name),
+          payload,
+          desktopAction,
+        );
+        if (['bot.approve', 'bot.pause', 'bot.resume', 'bot.promote'].includes(name))
+          morningRuntime?.sync();
+        return { ok: true, data: result };
       } catch (e) {
         return { ok: false, error: String(e.message || e).slice(0, 1200) };
       } finally {

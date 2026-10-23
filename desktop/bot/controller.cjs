@@ -29,6 +29,7 @@ class BotController {
     const b = this.bot,
       w = this.window,
       run = b.run;
+    if (b.takeoverDay === w.today) return;
     if (
       !['active', 'probation'].includes(b.status) ||
       b.permissions !== 'propose' ||
