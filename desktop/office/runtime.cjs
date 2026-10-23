@@ -52,6 +52,7 @@ async function runOffice(service, actor, work, { perRun = 0.4, timeoutMs = 60000
     };
     atomic(service, () => {
       service.s.deliveries.unshift(delivery);
+      output.apply?.(delivery);
       run.status = 'complete';
     });
     return { deliveryId: delivery.id, questions: [] };

@@ -15,6 +15,7 @@ function freshOrg() {
     carryOver: {},
     feeRate: 0,
     version: 1,
+    secretary: { enabled: false, at: '21:30' },
   };
 }
 function legacyOrg(budget) {
@@ -51,6 +52,10 @@ function mergeOrg(raw, botIds = []) {
   return {
     ...freshOrg(),
     budgetTotal: raw.budgetTotal,
+    secretary: {
+      enabled: raw.secretary?.enabled === true,
+      at: /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.secretary?.at || '') ? raw.secretary.at : '21:30',
+    },
     version: Number.isSafeInteger(raw.version) && raw.version > 0 ? raw.version : 1,
     realBalanceCheckedAt:
       typeof raw.realBalanceCheckedAt === 'string' ? raw.realBalanceCheckedAt.slice(0, 40) : '',

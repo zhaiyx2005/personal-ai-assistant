@@ -24,7 +24,7 @@ class MorningRuntime {
     const { app, Tray, Menu } = this.electron;
     const state = this.getService().s;
     const settings = state.settings;
-    const count = state.bots.filter(eligible).length;
+    const count = state.bots.filter(eligible).length + (state.org.secretary?.enabled ? 1 : 0);
     const legacy = !legacyOwner(state) && settings.morningNewsEnabled;
     const enabled = count > 0 || legacy;
     if (enabled && !this.tray) {

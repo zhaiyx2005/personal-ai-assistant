@@ -1,5 +1,6 @@
 const object = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const RULES = {
+  秘书日报: { headline: 'string', show: 'strings', archive: 'strings' },
   预算方案: { wallets: 'object', unallocated: 'number', rationale: 'string' },
   员工草案: { questions: 'strings' },
   目标对话: { goal: 'object', questions: 'strings', explanation: 'string' },

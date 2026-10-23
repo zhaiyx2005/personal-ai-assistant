@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useApp } from './App.jsx';
-import { Button, PageHead, Tabs, Empty } from './ui.jsx';
+import { Button, PageHead, Tabs, Empty, Modal, Field } from './ui.jsx';
 import { DeliveryView } from './renderers.jsx';
 const groups = ['产出', '草案', '加班', '已归档'];
 export function InboxPage() {
   const { state, act, pending, go } = useApp();
+  const [config, setConfig] = useState(false);
   const [group, setGroup] = useState('产出'),
     [open, setOpen] = useState(null);
   const items = state.deliveries.filter((d) =>
@@ -21,8 +22,44 @@ export function InboxPage() {
   return (
     <div className="office-page">
       <PageHead title="收件箱" description="员工交付在这里等待你的决定。归档内容仍可查看和采纳。">
+        <Button busy={pending['secretary.daily']} onClick={() => act('secretary.daily')}>
+          请秘书整理今日
+        </Button>
+        <Button onClick={() => setConfig(true)}>日报设置</Button>
         <Button onClick={() => go('team')}>管理团队</Button>
       </PageHead>
+      {config && (
+        <Modal title="秘书日报设置" onClose={() => setConfig(false)}>
+          <form
+            className="office-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const result = await act('secretary.configure', {
+                enabled: fields.get('enabled') === 'on',
+                at: String(fields.get('at')),
+              });
+              if (result) setConfig(false);
+            }}
+          >
+            <Field label="北京时间">
+              <input
+                name="at"
+                type="time"
+                defaultValue={state.org.secretary?.at || '21:30'}
+                required
+              />
+            </Field>
+            <label className="select-row">
+              <input name="enabled" type="checkbox" defaultChecked={state.org.secretary?.enabled} />
+              每天自动整理，使用秘书钱包（仍受月总限约束）
+            </label>
+            <Button type="submit" primary>
+              保存
+            </Button>
+          </form>
+        </Modal>
+      )}
       <Tabs
         items={groups.map((value) => ({ value, label: value }))}
         value={group}

@@ -35,6 +35,10 @@ class Scheduler {
     for (const bot of svc.s.bots.filter(eligible))
       if (bot.permissions === 'propose')
         work.push(Promise.resolve().then(() => svc.botController(bot.id).tick()));
+    if (svc.s.org.secretary?.enabled)
+      work.push(
+        Promise.resolve().then(() => require('../office/secretary.cjs').tick(svc, this.now())),
+      );
     return Promise.allSettled(work);
   }
 }

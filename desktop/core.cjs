@@ -440,6 +440,7 @@ function safeRestore(data, { currentState, now = new Date() } = {}) {
   const month = billingMonth(now);
   if (s.org.month !== month) s.org.carryOver = {};
   s.org.month = month;
+  s.org.secretary.enabled = false;
   s.org.realBalance = null;
   s.org.realBalanceAt = '';
   s.org.realBalanceCheckedAt = '';

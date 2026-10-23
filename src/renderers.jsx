@@ -92,15 +92,40 @@ function Overtime({ delivery }) {
     </div>
   );
 }
-function Structured({ delivery }) {
-  return <pre className="office-json">{JSON.stringify(delivery.payload, null, 2)}</pre>;
+function Daily({ delivery }) {
+  const p = delivery.payload;
+  return (
+    <div>
+      <p>{p.headline}</p>
+      <p>
+        展示 {p.show.length} 份 · 归档 {p.archive.length} 份 · 当日保守费用 ¥
+        {p.spend.estimated.toFixed(6)}
+      </p>
+      {p.conflicts.map((c, i) => (
+        <section key={i}>
+          <h3>{c.text}</h3>
+          <details>
+            <summary>核对依据</summary>
+            <pre className="office-json">{JSON.stringify(c.evidence, null, 2)}</pre>
+          </details>
+        </section>
+      ))}
+      <ul>
+        {p.nextActions.map((text, i) => (
+          <li key={i}>{text}</li>
+        ))}
+      </ul>
+      <p className="muted">整理只调整可见分组；是否采纳每份交付仍由你决定。</p>
+    </div>
+  );
 }
+
 export const RENDERERS = {
   'news.items.v1': News,
   'staff.draft.v1': Draft,
   'salary.plan.v1': Budget,
   'overtime.v1': Overtime,
-  'sec.daily.v1': Structured,
+  'sec.daily.v1': Daily,
 };
 export function DeliveryView({ delivery }) {
   const Renderer = RENDERERS[delivery.schema];

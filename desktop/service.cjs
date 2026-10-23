@@ -1,3 +1,4 @@
+const secretary = require('./office/secretary.cjs');
 const { Ledger } = require('./office/ledger.cjs');
 const finance = require('./office/finance.cjs');
 const trainer = require('./office/trainer.cjs');
@@ -159,6 +160,10 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'secretary.daily':
+        return secretary.daily(this);
+      case 'secretary.configure':
+        return secretary.configure(this, p);
       case 'balance.refresh':
         return this.balanceLedger.refresh();
       case 'salary.plan':
@@ -199,6 +204,7 @@ class Service {
           'staff.draft.v1': (d) => trainer.acceptDraft(this, d),
           'salary.plan.v1': (d) => finance.acceptPlan(this, d),
           'overtime.v1': (d) => finance.acceptOvertime(this, d),
+          'sec.daily.v1': () => ({ acknowledged: true }),
         });
       case 'snapshot':
         return this.snapshot();

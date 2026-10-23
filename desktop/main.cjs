@@ -548,7 +548,11 @@ app
           payload,
           desktopAction,
         );
-        if (['bot.approve', 'bot.pause', 'bot.resume', 'bot.promote'].includes(name))
+        if (
+          ['bot.approve', 'bot.pause', 'bot.resume', 'bot.promote', 'secretary.configure'].includes(
+            name,
+          )
+        )
           morningRuntime?.sync();
         return { ok: true, data: result };
       } catch (e) {

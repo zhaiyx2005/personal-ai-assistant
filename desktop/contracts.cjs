@@ -1,5 +1,18 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'secretary.daily': {
+    effects: { reads: true, writes: true, spends: true, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: {},
+  },
+  'secretary.configure': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { enabled: 'boolean!', at: 'string!' },
+  },
+
   'balance.refresh': {
     effects: { reads: true, writes: true, spends: false, native: false },
     botAllow: false,
