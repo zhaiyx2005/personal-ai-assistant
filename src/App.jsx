@@ -16,6 +16,8 @@ import {
   Menu,
   BookOpen,
   Wallet,
+  Inbox,
+  Users,
 } from 'lucide-react';
 import { Button, IconButton, Empty, Modal, Field, minutes } from './ui.jsx';
 import { BriefPage } from './BriefPage.jsx';
@@ -25,12 +27,16 @@ import { PracticePage } from './PracticePage.jsx';
 import { SettingsPage } from './SettingsPage.jsx';
 import { TodayPage } from './TodayPage.jsx';
 import { LearnPage } from './LearnPage.jsx';
+import { InboxPage } from './InboxPage.jsx';
+import { TeamPage } from './TeamPage.jsx';
 import { LedgerPage } from './LedgerPage.jsx';
 import './team.css';
 import { MorningNewsPage } from './MorningNewsPage.jsx';
 const Ctx = createContext();
 export const useApp = () => useContext(Ctx);
 const NAV = [
+  ['inbox', '收件箱', Inbox],
+  ['team', '团队', Users],
   ['today', '今日', Home],
   ['brief', '信息简报', FileText],
   ['morning', '昨日晨报', FileText],
@@ -47,7 +53,7 @@ export const today = () => {
 export default function App() {
   const [data, setData] = useState(null),
     [system, setSystem] = useState({}),
-    [page, setPage] = useState('today'),
+    [page, setPage] = useState('inbox'),
     [settingsTab, setSettingsTab] = useState('个人资料'),
     [error, setError] = useState(''),
     [pending, setPending] = useState({}),
@@ -241,7 +247,11 @@ export default function App() {
             </div>
           </header>
           <main className="canvas" id="main">
-            {page === 'today' ? (
+            {page === 'inbox' ? (
+              <InboxPage />
+            ) : page === 'team' ? (
+              <TeamPage />
+            ) : page === 'today' ? (
               <TodayPage />
             ) : page === 'brief' ? (
               <BriefPage />

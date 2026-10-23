@@ -4,7 +4,7 @@ const { currentExecution, withExecution } = require('./office/context.cjs');
 const roster = require('./office/roster.cjs');
 const { BotController } = require('./bot/controller.cjs');
 const { KIND_REGISTRY } = require('./bot/kinds/index.cjs');
-const { decide } = require('./office/deliveries.cjs');
+const { atomic, decide } = require('./office/deliveries.cjs');
 const { assertAction } = require('./contracts.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -86,7 +86,12 @@ class Service {
   }
   snapshot() {
     if (rollover(this.s)) this.store.save();
-    return { ...this.store.view(), capacity: capacity(this.s), busy: [...this.controllers.keys()] };
+    return {
+      ...this.store.view(),
+      team: this.s.bots.map((bot) => ({ id: bot.id, advice: roster.trialAdvice(bot, this.s) })),
+      capacity: capacity(this.s),
+      busy: [...this.controllers.keys()],
+    };
   }
   botController(botId) {
     const bot = this.requireItem('bots', botId);
@@ -167,6 +172,13 @@ class Service {
         return structuredClone(this.s.bots);
       case 'bot.run':
         return this.botController(p.id).start('manual');
+      case 'delivery.archive':
+        if (!['show', 'archive'].includes(p.visibility)) throw Error('可见性不正确');
+        return atomic(this, () => {
+          const d = this.requireItem('deliveries', p.id);
+          d.visibility = p.visibility;
+          return { id: d.id, visibility: d.visibility };
+        });
       case 'delivery.decide':
         return decide(this, p, { 'staff.draft.v1': (d) => trainer.acceptDraft(this, d) });
       case 'snapshot':

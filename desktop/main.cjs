@@ -713,6 +713,35 @@ app
             );
             console.log('ASR check passed', asr.text);
           }
+          for (const page of ['收件箱', '团队']) {
+            await jump('nav button', page);
+            fs.writeFileSync(
+              path.join(folder, page === '收件箱' ? 'page-inbox.png' : 'page-team.png'),
+              (await win.webContents.capturePage()).toPNG(),
+            );
+          }
+          await jump('.head-actions button', '手写说明书');
+          const fields = await win.webContents.executeJavaScript(
+            `document.querySelectorAll('.modal input,.modal select,.modal textarea,.modal button').length`,
+          );
+          for (let index = 0; index < fields + 2; index++) {
+            win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+            win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            if (
+              !(await win.webContents.executeJavaScript(
+                `!!document.activeElement.closest('.modal')`,
+              ))
+            )
+              throw Error('说明书表单键盘焦点逃出弹窗');
+          }
+          fs.writeFileSync(
+            path.join(folder, 'page-team-editor.png'),
+            (await win.webContents.capturePage()).toPNG(),
+          );
+          await win.webContents.executeJavaScript(
+            `document.querySelector('.modal header button').click()`,
+          );
           await jump('nav button', '账本');
           for (const theme of ['dark', 'light']) {
             await service.action('settings.save', { theme });
