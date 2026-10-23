@@ -203,4 +203,4 @@ class BotController {
     return run;
   }
 }
-module.exports = { BotController, STAGES };
+module.exports = { BotController, STAGES, bounded };

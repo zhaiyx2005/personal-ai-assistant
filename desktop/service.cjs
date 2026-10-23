@@ -1,3 +1,4 @@
+const trainer = require('./office/trainer.cjs');
 const { record } = require('./office/audit.cjs');
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const roster = require('./office/roster.cjs');
@@ -150,6 +151,8 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'trainer.draft':
+        return trainer.draft(this, p);
       case 'bot.save':
         return roster.save(this, p);
       case 'bot.approve':
@@ -165,7 +168,7 @@ class Service {
       case 'bot.run':
         return this.botController(p.id).start('manual');
       case 'delivery.decide':
-        return decide(this, p);
+        return decide(this, p, { 'staff.draft.v1': (d) => trainer.acceptDraft(this, d) });
       case 'snapshot':
         return this.snapshot();
       case 'settings.save':

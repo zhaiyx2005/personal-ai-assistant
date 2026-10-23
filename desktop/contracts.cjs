@@ -1,5 +1,11 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'trainer.draft': {
+    effects: { reads: true, writes: true, spends: true, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { text: 'string!' },
+  },
   'bot.save': {
     effects: { reads: true, writes: true, spends: false, native: false },
     botAllow: false,
