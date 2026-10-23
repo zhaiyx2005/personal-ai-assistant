@@ -14,7 +14,9 @@ test('AI费用按实际token结算，搜索空结果不计费，网络结果未�
     await fs.rm(folder, { recursive: true, force: true });
   });
   const store = await Store.open(folder);
-  const ai = new AI(store, () => 'sk-fixture-not-a-real-key');
+  const ai = new AI(store, () => 'sk-fixture-not-a-real-key', {
+    now: () => new Date('2026-10-21T02:00:00Z'),
+  });
   global.fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
     assert.equal(body.model, 'deepseek-flash');
@@ -51,7 +53,9 @@ test('两个并发调用共享同一预算预留，不因并发绕过上限', as
   });
   const store = await Store.open(folder);
   store.state.settings.monthlyBudget = 0.04;
-  const ai = new AI(store, () => 'sk-fixture-not-real');
+  const ai = new AI(store, () => 'sk-fixture-not-real', {
+    now: () => new Date('2026-10-21T02:00:00Z'),
+  });
   let requests = 0;
   global.fetch = async () => {
     requests++;
@@ -81,7 +85,9 @@ test('输出被截断时明确报错并保留已计费用，不将不完整结�
     await fs.rm(folder, { recursive: true, force: true });
   });
   const store = await Store.open(folder);
-  const ai = new AI(store, () => 'sk-fixture-not-real');
+  const ai = new AI(store, () => 'sk-fixture-not-real', {
+    now: () => new Date('2026-10-21T02:00:00Z'),
+  });
   let calls = 0;
   global.fetch = async () => {
     calls++;
@@ -96,4 +102,45 @@ test('输出被截断时明确报错并保留已计费用，不将不完整结�
   assert.equal(calls, 1);
   assert.equal(Number(store.usage().spent.toFixed(6)), 0.0018);
   assert.equal(store.usage().reserved, 0);
+});
+
+test('价格快照跨峰谷不变，缓存命中单独结算，非法缓存保守计入', async (t) => {
+  const folder = await fs.mkdtemp(path.resolve('work/tests/ai-pricing-'));
+  const original = global.fetch;
+  t.after(async () => {
+    global.fetch = original;
+    await fs.rm(folder, { recursive: true, force: true });
+  });
+  const store = await Store.open(folder);
+  store.state.settings.pricingDays = { '2026-10-21': 'workday' };
+  let now = new Date('2026-10-21T03:59:00Z');
+  const ai = new AI(store, () => 'sk-fixture', { now: () => now });
+  global.fetch = async () => {
+    now = new Date('2026-10-21T04:01:00Z');
+    store.state.settings.inputPrice = 100;
+    return new Response(
+      JSON.stringify({
+        usage: {
+          prompt_tokens: 100,
+          completion_tokens: 50,
+          prompt_cache_hit_tokens: 80,
+          prompt_cache_miss_tokens: 20,
+        },
+      }),
+    );
+  };
+  await ai.request('/chat/completions', { max_tokens: 100 });
+  assert.equal(store.usage().spent, 0.000443);
+  const detail = JSON.parse(store.ledger()[0].details);
+  assert.equal(detail.price.peak, true);
+  assert.equal(detail.price.input, 2);
+  assert.equal(detail.usage.prompt_cache_hit_tokens, 80);
+  global.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        usage: { prompt_tokens: 100, completion_tokens: 1, prompt_cache_hit_tokens: 101 },
+      }),
+    );
+  await ai.request('/chat/completions', { max_tokens: 100 });
+  assert.equal(store.ledger()[0].status, 'unknown');
 });

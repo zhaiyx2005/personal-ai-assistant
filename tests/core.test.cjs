@@ -253,3 +253,17 @@ test('项目建议不能引用不存在文件、越界或非整数行号', async
   const result = await svc.action('project.analyze', { id: 'p' });
   assert.deepEqual(result.suggestions, [{ path: 'app.py', line: 2 }]);
 });
+
+test('固定UTC+8、已知节假日/工作日与未知日保守价格', () => {
+  const { priceAt } = require('../desktop/core.cjs');
+  const settings = { pricingDays: { '2026-10-24': 'holiday', '2026-10-21': 'workday' } };
+  assert.equal(priceAt(new Date('2026-10-24T02:00:00Z'), settings).peak, false);
+  assert.equal(priceAt(new Date('2026-10-21T02:00:00Z'), settings).peak, true);
+  assert.equal(priceAt(new Date('2026-10-20T19:00:00Z'), settings).peak, false);
+  assert.equal(priceAt(new Date('2026-10-21T04:00:00Z'), settings).peak, false);
+  assert.equal(
+    priceAt(new Date('2030-01-01T00:00:00Z'), settings).calendar,
+    'unknown-conservative',
+  );
+  assert.equal(priceAt(new Date('2030-01-01T00:00:00Z'), settings).peak, true);
+});

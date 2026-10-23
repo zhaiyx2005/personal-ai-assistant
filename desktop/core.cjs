@@ -461,6 +461,32 @@ function safeRestore(data, { currentState, now = new Date() } = {}) {
   }
   return s;
 }
+// Calendar entries must be explicitly known: holiday/workday. Unknown dates use
+// peak pricing conservatively, even on weekends that might be make-up workdays.
+function priceAt(now = new Date(), settings = {}) {
+  const local = new Date(Number(now) + 8 * 3600000);
+  if (!Number.isFinite(Number(local))) throw Error('价格快照时间无效');
+  const date = local.toISOString().slice(0, 10);
+  const calendar = settings.pricingDays?.[date];
+  const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const window = (minute >= 540 && minute < 720) || (minute >= 840 && minute < 1080);
+  const known = calendar === 'holiday' || calendar === 'workday';
+  const peak = !known || (calendar === 'workday' && window);
+  const inputPeak =
+    Number.isFinite(settings.inputPrice) && settings.inputPrice > 0 ? settings.inputPrice : 2;
+  const outputPeak =
+    Number.isFinite(settings.outputPrice) && settings.outputPrice > 0 ? settings.outputPrice : 8;
+  return Object.freeze({
+    version: 'deepseek-flash-2026-10-23',
+    at: new Date(now).toISOString(),
+    peak,
+    calendar: known ? calendar : 'unknown-conservative',
+    input: inputPeak / (peak ? 1 : 2),
+    cache: (inputPeak * 0.02) / (peak ? 1 : 2),
+    output: outputPeak / (peak ? 1 : 2),
+    tool: 0.005,
+  });
+}
 module.exports = {
   id,
   day,
@@ -480,4 +506,5 @@ module.exports = {
   publicUrl,
   safeRestore,
   ASR_MODELS,
+  priceAt,
 };

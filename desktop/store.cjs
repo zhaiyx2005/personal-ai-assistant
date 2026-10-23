@@ -245,7 +245,7 @@ class Store {
         'reserved',
         requested / 1e6,
         0,
-        '',
+        options.priceSnapshot ? JSON.stringify({ price: options.priceSnapshot }) : '',
         new Date().toISOString(),
         ctx.wallet,
         ctx.botId,
