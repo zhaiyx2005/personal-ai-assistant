@@ -19,7 +19,7 @@ function newsTimestamp(value) {
   return Date.parse(date);
 }
 
-function morningCandidates(results, window, settings) {
+function morningCandidates(results, window, settings, maxCandidates = 32) {
   const seen = new Set();
   const items = [];
   let outside = 0;
@@ -59,7 +59,7 @@ function morningCandidates(results, window, settings) {
       evidence,
     });
   }
-  return { items: items.slice(0, 32), outside, undated };
+  return { items: items.slice(0, maxCandidates), outside, undated };
 }
 
 class MorningNews {

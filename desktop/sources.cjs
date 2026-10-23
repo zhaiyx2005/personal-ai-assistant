@@ -145,6 +145,10 @@ async function discoverNews(source, signal) {
       source: source.name,
       region: source.region === '国际' ? '国际' : '国内',
       publishedAt: Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null,
+      evidence: clean(
+        x.contentSnippet || textFromHtml(x.content || x.description || '', url).body,
+        2000,
+      ),
       fetchedAt: new Date().toISOString(),
       day: day(),
     });

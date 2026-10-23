@@ -1,3 +1,6 @@
+const { BotController } = require('./bot/controller.cjs');
+const { KIND_REGISTRY } = require('./bot/kinds/index.cjs');
+const { decide } = require('./office/deliveries.cjs');
 const { assertAction } = require('./contracts.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -32,6 +35,7 @@ class Service {
     Object.assign(this, { store, ai, notify, media });
     this.discover = discover;
     this.controllers = new Map();
+    this.botControllers = new Map();
     this.newsCache = new Map();
     this.discoverNews = discoverNews;
     this.morningNews = new MorningNews(this);
@@ -79,6 +83,15 @@ class Service {
     if (rollover(this.s)) this.store.save();
     return { ...this.store.view(), capacity: capacity(this.s), busy: [...this.controllers.keys()] };
   }
+  botController(botId) {
+    const bot = this.requireItem('bots', botId);
+    let controller = this.botControllers.get(botId);
+    if (!controller || controller.bot !== bot) {
+      controller = new BotController(this, bot, { kind: KIND_REGISTRY[bot.kind] });
+      this.botControllers.set(botId, controller);
+    }
+    return controller;
+  }
   requireItem(list, key) {
     const item = this.s[list].find((x) => x.id === key);
     if (!item) throw Error('记录不存在或已被删除');
@@ -117,6 +130,12 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'bot.list':
+        return structuredClone(this.s.bots);
+      case 'bot.run':
+        return this.botController(p.id).start('manual');
+      case 'delivery.decide':
+        return decide(this, p);
       case 'snapshot':
         return this.snapshot();
       case 'settings.save':
@@ -348,8 +367,12 @@ class Service {
       }
       case 'news.refresh':
         return this.refreshNews(!!p.force);
-      case 'morning.refresh':
-        return this.morningNews.start();
+      case 'morning.refresh': {
+        const owner = this.s.bots.find(
+          (bot) => bot.legacySource === 'morning-news' && bot.takeoverAt,
+        );
+        return owner ? this.botController(owner.id).start('manual') : this.morningNews.start();
+      }
       case 'news.read': {
         const item = this.requireItem('news', p.id);
         return this.readNews(item);

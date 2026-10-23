@@ -1,5 +1,24 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'bot.list': {
+    effects: { reads: true, writes: false, spends: false, native: false },
+    botAllow: false,
+    neverBot: false,
+    params: {},
+  },
+  'bot.run': {
+    effects: { reads: true, writes: true, spends: true, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!' },
+  },
+  'delivery.decide': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!', specVersion: 'number!', decision: 'string!' },
+  },
+
   'assignment.update': {
     effects: {
       reads: true,
