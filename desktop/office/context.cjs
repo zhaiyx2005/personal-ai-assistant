@@ -12,6 +12,7 @@ function resolveExecution(state, explicit = {}) {
   )
     throw Error('不能覆盖当前执行身份');
   const ctx = scope || explicit;
+  ctx.assertLive?.();
   if (ctx.actor && !['boss', 'bot', 'trainer', 'finance', 'secretary'].includes(ctx.actor))
     throw Error('未知执行身份，不能回退为boss');
   if (ctx.runId && (!Number.isFinite(ctx.perRun) || ctx.perRun < 0 || ctx.perRun > 1) && !ctx.botId)
