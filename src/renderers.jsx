@@ -63,14 +63,43 @@ function News({ delivery }) {
 function Draft({ delivery }) {
   return <SpecView draft={delivery.payload.draft} />;
 }
+function Budget({ delivery }) {
+  return (
+    <div>
+      <p>{delivery.payload.rationale}</p>
+      <dl className="fact-list">
+        {Object.entries(delivery.payload.wallets).map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd className="num">¥{value.toFixed(2)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        未分配 ¥{delivery.payload.unallocated.toFixed(2)} · 月总限 ¥
+        {delivery.payload.budgetTotal.toFixed(2)}
+      </p>
+    </div>
+  );
+}
+function Overtime({ delivery }) {
+  const p = delivery.payload;
+  return (
+    <div>
+      <p>申请临时额度 ¥{p.amount.toFixed(2)}</p>
+      <p>{p.reason}</p>
+      <p className="muted">{p.rationale}</p>
+    </div>
+  );
+}
 function Structured({ delivery }) {
   return <pre className="office-json">{JSON.stringify(delivery.payload, null, 2)}</pre>;
 }
 export const RENDERERS = {
   'news.items.v1': News,
   'staff.draft.v1': Draft,
-  'salary.plan.v1': Structured,
-  'overtime.v1': Structured,
+  'salary.plan.v1': Budget,
+  'overtime.v1': Overtime,
   'sec.daily.v1': Structured,
 };
 export function DeliveryView({ delivery }) {

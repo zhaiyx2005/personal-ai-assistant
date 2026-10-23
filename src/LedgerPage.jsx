@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from './App.jsx';
-import { Button, PageHead, Field } from './ui.jsx';
+import { Button, PageHead, Field, Modal } from './ui.jsx';
 const names = {
   boss: '本人',
   trainer: '培训员',
@@ -10,8 +10,77 @@ const names = {
   reserve: '备用金',
 };
 const money = (value, digits = 2) => `¥${Number(value).toFixed(digits)}`;
+function Allocation({ onClose }) {
+  const { state, act, pending } = useApp();
+  const [wallets, setWallets] = useState(() =>
+      Object.fromEntries(
+        [
+          ...new Set([...Object.keys(state.org.wallets), ...state.bots.map((b) => 'bot:' + b.id)]),
+        ].map((k) => [k, state.org.wallets[k] || 0]),
+      ),
+    ),
+    [unallocated, setUnallocated] = useState(state.org.unallocated);
+  const total = Object.values(wallets).reduce((sum, n) => sum + n, unallocated);
+  return (
+    <Modal title="提出钱包分配方案" onClose={onClose} wide>
+      <form
+        className="office-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await act('salary.plan', {
+            wallets,
+            unallocated,
+            rationale: '本人手动提出分配方案',
+          });
+          if (r) onClose();
+        }}
+      >
+        <div className="office-fields">
+          {Object.keys(wallets).map((k) => (
+            <Field
+              key={k}
+              label={names[k] || state.bots.find((b) => 'bot:' + b.id === k)?.name || k}
+            >
+              <input
+                type="number"
+                min="0"
+                max="50"
+                step="0.01"
+                value={wallets[k]}
+                onChange={(e) => setWallets({ ...wallets, [k]: +e.target.value })}
+              />
+            </Field>
+          ))}
+          <Field label="未分配">
+            <input
+              type="number"
+              min="0"
+              max="50"
+              step="0.01"
+              value={unallocated}
+              onChange={(e) => setUnallocated(+e.target.value)}
+            />
+          </Field>
+        </div>
+        <p>
+          合计 ¥{total.toFixed(2)} / 月总限 ¥{state.org.budgetTotal.toFixed(2)}
+        </p>
+        <Button
+          type="submit"
+          primary
+          busy={pending['salary.plan']}
+          disabled={Math.abs(total - state.org.budgetTotal) > 0.000001}
+        >
+          生成待确认方案
+        </Button>
+        <p className="muted small">方案会进入收件箱，采纳后才划拨。手动提出方案不调用模型。</p>
+      </form>
+    </Modal>
+  );
+}
 export function LedgerPage() {
-  const { state, data, go } = useApp();
+  const { state, data, go, act, pending } = useApp();
+  const [allocation, setAllocation] = useState(false);
   const [filter, setFilter] = useState('all'),
     [limit, setLimit] = useState(30);
   const org = state.org,
@@ -35,8 +104,17 @@ export function LedgerPage() {
   return (
     <div className="office-page ledger-page">
       <PageHead title="账本" description={`${usage.month} · 全部钱包共同受月总额约束`}>
+        <Button onClick={() => setAllocation(true)}>分配钱包</Button>
+        <Button
+          busy={pending['salary.plan']}
+          disabled={!org.wallets.finance}
+          onClick={() => act('salary.plan', { text: '按员工需要提出本月分配建议' })}
+        >
+          请财政员建议
+        </Button>
         <Button onClick={() => go('settings', '模型与预算')}>调整月度上限</Button>
       </PageHead>
+      {allocation && <Allocation onClose={() => setAllocation(false)} />}
       <div className="ledger-summary">
         <section className="ledger-answer">
           <span>本月可用额度</span>

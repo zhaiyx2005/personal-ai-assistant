@@ -1,3 +1,4 @@
+const finance = require('./office/finance.cjs');
 const trainer = require('./office/trainer.cjs');
 const { record } = require('./office/audit.cjs');
 const { currentExecution, withExecution } = require('./office/context.cjs');
@@ -156,6 +157,16 @@ class Service {
   }
   async #dispatch(name, p) {
     switch (name) {
+      case 'salary.plan':
+        return finance.plan(this, p);
+      case 'overtime.request':
+        return finance.overtime(this, p);
+      case 'overtime.approve':
+        return decide(
+          this,
+          { ...p, decision: 'accept' },
+          { 'overtime.v1': (d) => finance.acceptOvertime(this, d) },
+        );
       case 'trainer.draft':
         return trainer.draft(this, p);
       case 'bot.save':
@@ -180,7 +191,11 @@ class Service {
           return { id: d.id, visibility: d.visibility };
         });
       case 'delivery.decide':
-        return decide(this, p, { 'staff.draft.v1': (d) => trainer.acceptDraft(this, d) });
+        return decide(this, p, {
+          'staff.draft.v1': (d) => trainer.acceptDraft(this, d),
+          'salary.plan.v1': (d) => finance.acceptPlan(this, d),
+          'overtime.v1': (d) => finance.acceptOvertime(this, d),
+        });
       case 'snapshot':
         return this.snapshot();
       case 'settings.save':

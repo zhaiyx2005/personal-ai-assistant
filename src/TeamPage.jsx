@@ -352,6 +352,38 @@ export function TeamPage() {
                     </Button>
                   )}
                 </div>
+                {['active', 'probation'].includes(bot.status) && (
+                  <details>
+                    <summary>申请加班额度</summary>
+                    <form
+                      className="office-form"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const values = new FormData(e.currentTarget);
+                        await act('overtime.request', {
+                          botId: bot.id,
+                          amount: Number(values.get('amount')),
+                          reason: String(values.get('reason')),
+                        });
+                      }}
+                    >
+                      <Field label="临时额度（元）">
+                        <input
+                          name="amount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          max={state.org.wallets.reserve * 0.3}
+                          required
+                        />
+                      </Field>
+                      <Field label="用途">
+                        <input name="reason" required />
+                      </Field>
+                      <Button type="submit">提出申请，等待批准</Button>
+                    </form>
+                  </details>
+                )}
                 <details>
                   <summary>说明书与执行步骤</summary>
                   <SpecView draft={bot} />

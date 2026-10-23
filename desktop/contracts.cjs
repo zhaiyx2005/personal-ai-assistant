@@ -1,5 +1,24 @@
 const { currentExecution, withExecution } = require('./office/context.cjs');
 const ACTIONS = {
+  'salary.plan': {
+    effects: { reads: true, writes: true, spends: true, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { text: 'string', unallocated: 'number' },
+  },
+  'overtime.request': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { botId: 'string!', amount: 'number!', reason: 'string' },
+  },
+  'overtime.approve': {
+    effects: { reads: true, writes: true, spends: false, native: false },
+    botAllow: false,
+    neverBot: true,
+    params: { id: 'string!', specVersion: 'number!' },
+  },
+
   'delivery.archive': {
     effects: { reads: true, writes: true, spends: false, native: false },
     botAllow: false,

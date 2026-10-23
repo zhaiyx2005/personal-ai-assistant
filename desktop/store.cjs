@@ -195,6 +195,7 @@ class Store {
       }
     }
     org.budgetTotal = value;
+    org.version++;
     this.state.settings.monthlyBudget = value;
     for (const key of Object.keys(org.carryOver))
       org.carryOver[key] = Math.min(org.carryOver[key], org.wallets[key] || 0);
