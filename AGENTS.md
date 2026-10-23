@@ -1,7 +1,7 @@
 # 协作约定
 
-这个仓库同时有两个智能体在改：**Codex** 与 **WorkBuddy**。
-以下是硬性规则，任何一方都必须遵守。违反规则的代价是另一方的改动被静默覆盖。
+2026-10-23 用户明确决定：**全仓统一由 Codex 负责**，覆盖此前的 WorkBuddy 独占归属。
+以下提交、数据安全和修改纪律继续有效；既有未提交改动不得被静默覆盖。
 
 ## 提交纪律（最重要）
 
@@ -14,40 +14,25 @@
 
 ## 文件归属
 
-**WorkBuddy 独占**（Codex 不要修改）：
+**Codex 统一维护**：仓库内全部既有与新增业务代码、页面、样式、测试和文档。
 
-- `src/LearnPage.jsx`
-- `src/TodayPage.jsx`
-- `desktop/learn.cjs`
+- 包含此前 WorkBuddy 负责的 `src/LearnPage.jsx`、`src/TodayPage.jsx`、`desktop/learn.cjs` 及学习样式。
+- 包含存储模块、晨报模块与本期新增的 `desktop/contracts.cjs`、`desktop/office/**`、`desktop/bot/**`、员工页面/渲染器及相关测试。
+- 已有 `.workbuddy/` 记忆文件保留，不擅自删除、覆盖或混入功能提交。
 
-**Codex 独占**（WorkBuddy 不要修改）：
+## 高影响文件的修改纪律
 
-- `desktop/storage.cjs`
-- `desktop/store.cjs`
-- `tests/storage.test.cjs`
-- `tests/regressions.test.cjs`
+适用于 `desktop/service.cjs`、`desktop/main.cjs`、`desktop/core.cjs`、`desktop/schemas.cjs`、`src/App.jsx`、`src/styles.css`，也适用于其他业务文件。
 
-**共享文件**（双方都可以改，但必须遵守下一节）：
-
-- `desktop/service.cjs`
-- `desktop/main.cjs`
-- `desktop/core.cjs`
-- `desktop/schemas.cjs`
-- `src/App.jsx`
-- `src/styles.css`
-
-## 共享文件的附加规则
-
-1. **不做与本任务无关的重构**。不重排 import、不调整顺序、不"顺便美化"。
-   共享文件里的每一行无关改动，都会在合并时变成冲突。
-2. **改动前先读当前内容**，不要基于记忆里的旧版本写 `old_string`。
-   本项目在 2026-10-20 之后被全量格式化过，行号和缩进与旧版本不同。
-3. **不重命名既有导出**。新增可以，改名要先确认。
-4. `src/App.jsx` 里的 `TodayPage` 已抽取到 `src/TodayPage.jsx`，不要在 App.jsx 里重新定义。
+1. 不做与任务无关的重构，不重排 import、不调整无关顺序、不顺便美化。
+2. 改动前先读当前内容，不基于旧版本行号和缩进修改。
+3. 不重命名既有导出；新增可以，改名须确认兼容方案。
+4. `TodayPage` 已抽取到 `src/TodayPage.jsx`，不要在 App.jsx 里重复定义。
+5. 按 `docs/agent/06-规格对齐与实施方案.md` 的修订依赖逐卡测试、验收、提交，保留现有业务能力。
 
 ## 数据版本
 
-- `desktop/core.cjs` 的 `SCHEMA_VERSION` **当前为 3**，由 WorkBuddy 维护，Codex 不得修改。
+- `desktop/core.cjs` 的 `SCHEMA_VERSION` **当前为 3**，由 Codex 维护（用户已授权本期 v3→v4）。T0 不提前改成 4；T1 必须与迁移函数和迁移测试在同一次提交中升级。
 - `core.cjs` 有一处校验：`data.schemaVersion > SCHEMA_VERSION` 会直接拒绝加载数据库。
   把常量改小会导致已有用户数据打不开，属于不可逆事故。
 - 新增状态集合时，三件事一起做一次提交：升版本号 + 写迁移函数 + 写迁移测试。
