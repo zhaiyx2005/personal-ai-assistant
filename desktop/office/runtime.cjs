@@ -3,16 +3,22 @@ const { withExecution } = require('./context.cjs');
 const { atomic } = require('./deliveries.cjs');
 const { bounded } = require('../bot/controller.cjs');
 const { billingMonth } = require('./org.cjs');
-async function runOffice(service, actor, work, { perRun = 0.4, timeoutMs = 600000 } = {}) {
+async function runOffice(
+  service,
+  actor,
+  work,
+  { perRun = 0.4, timeoutMs = 600000, now = () => new Date() } = {},
+) {
   if (!['trainer', 'finance', 'secretary'].includes(actor)) throw Error('未知办公室角色');
   const key = `office:${actor}`;
   if (service.controllers.has(key)) throw Error('该角色已有一轮正在运行');
+  const startedAt = new Date(now());
   const run = {
     id: id(),
     kind: actor,
     specVersion: 1,
     status: 'running',
-    startedAt: new Date().toISOString(),
+    startedAt: startedAt.toISOString(),
     stage: '生成提议',
     wallet: actor,
   };
@@ -42,13 +48,13 @@ async function runOffice(service, actor, work, { perRun = 0.4, timeoutMs = 60000
       role: actor,
       runId: run.id,
       specVersion: 1,
-      day: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10),
+      day: new Date(Number(startedAt) + 8 * 3600000).toISOString().slice(0, 10),
       schema: output.schema,
       title: output.title,
       payload: output.payload,
       status: 'pending',
       visibility: 'show',
-      createdAt: new Date().toISOString(),
+      createdAt: now().toISOString(),
     };
     atomic(service, () => {
       service.s.deliveries.unshift(delivery);
@@ -68,10 +74,15 @@ async function runOffice(service, actor, work, { perRun = 0.4, timeoutMs = 60000
   } finally {
     live = false;
     clearTimeout(timer);
-    run.finishedAt = new Date().toISOString();
-    run.cost = (service.store.usage?.(billingMonth()).rows || [])
-      .filter((x) => x.run_id === run.id)
-      .reduce((sum, x) => sum + (x.status === 'reserved' ? x.reserved : x.cost), 0);
+    run.finishedAt = now().toISOString();
+    const rows = service.store.ledger?.() || service.store.usage?.(billingMonth(now())).rows || [];
+    run.cost =
+      rows
+        .filter((x) => x.run_id === run.id)
+        .reduce(
+          (sum, x) => sum + Math.round((x.status === 'reserved' ? x.reserved : x.cost) * 1e6),
+          0,
+        ) / 1e6;
     service.controllers.delete(key);
     service.changed();
   }
