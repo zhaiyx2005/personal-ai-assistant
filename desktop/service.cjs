@@ -39,7 +39,14 @@ const {
 } = require('./sources.cjs');
 class Service {
   constructor(store, ai, notify, media) {
-    Object.assign(this, { store, ai, notify, media });
+    Object.assign(this, { store, ai, media });
+    this.notify = (message) => {
+      try {
+        notify?.(message);
+      } catch {
+        /* UI/OS notification transport can close after a durable commit. */
+      }
+    };
     this.discover = discover;
     this.controllers = new Map();
     this.botControllers = new Map();

@@ -2,14 +2,32 @@ const { record } = require('./audit.cjs');
 const { currentExecution } = require('./context.cjs');
 const { id, clean, publicUrl } = require('../core.cjs');
 function atomic(service, mutate) {
-  const before = structuredClone(service.s);
+  const state = service.s;
+  // State is a JSON object graph, with shared in-memory run references. Keep the
+  // original nodes and property descriptors so rollback never detaches a live job.
+  const nodes = [],
+    seen = new WeakSet();
+  const capture = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    const properties = Object.getOwnPropertyDescriptors(node);
+    nodes.push({ node, properties });
+    for (const property of Object.values(properties))
+      if ('value' in property) capture(property.value);
+  };
+  capture(state);
   try {
     const result = mutate();
     record(service, currentExecution()?.action || 'office.mutate', 'applied');
     service.changed();
     return result;
   } catch (error) {
-    if (JSON.stringify(service.s) !== JSON.stringify(before)) service.store.state = before;
+    service.store.state = state;
+    for (const { node, properties } of nodes) {
+      for (const key of Reflect.ownKeys(node))
+        if (!Object.hasOwn(properties, key)) Reflect.deleteProperty(node, key);
+      Object.defineProperties(node, properties);
+    }
     throw error;
   }
 }
