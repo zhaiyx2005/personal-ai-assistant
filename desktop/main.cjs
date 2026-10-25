@@ -23,7 +23,7 @@ const crypto = require('node:crypto');
 const { Store } = require('./store.cjs');
 const { AI } = require('./ai.cjs');
 const { Service } = require('./service.cjs');
-const { MorningRuntime } = require('./morning-runtime.cjs');
+const { MorningRuntime, backgroundState } = require('./morning-runtime.cjs');
 const { Media } = require('./media.cjs');
 const { day, id, publicUrl, safeRestore } = require('./core.cjs');
 const { readDocument, scanProject } = require('./files.cjs');
@@ -500,6 +500,14 @@ app
     media = services.media;
     service = services.service;
     await media.cleanup();
+    if (
+      process.argv.includes('--background') &&
+      !process.argv.includes('--smoke') &&
+      !backgroundState(store.state).enabled
+    ) {
+      app.quit();
+      return;
+    }
     const root = path.resolve(__dirname, '../dist');
     protocol.handle('assistant', (request) => {
       const relative =
@@ -551,9 +559,15 @@ app
           desktopAction,
         );
         if (
-          ['bot.approve', 'bot.pause', 'bot.resume', 'bot.promote', 'secretary.configure'].includes(
-            name,
-          )
+          [
+            'bot.approve',
+            'bot.pause',
+            'bot.resume',
+            'bot.promote',
+            'secretary.configure',
+            'data.import',
+            'storage.relocate',
+          ].includes(name)
         )
           morningRuntime?.sync();
         return { ok: true, data: result };

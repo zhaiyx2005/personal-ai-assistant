@@ -1,5 +1,10 @@
 const { Scheduler, legacyOwner, eligible } = require('./bot/scheduler.cjs');
 const path = require('node:path');
+function backgroundState(state) {
+  const count = state.bots.filter(eligible).length + (state.org.secretary?.enabled ? 1 : 0);
+  const legacy = !legacyOwner(state) && state.settings.morningNewsEnabled;
+  return { count, legacy, enabled: count > 0 || legacy, page: count ? 'inbox' : 'morning' };
+}
 
 class MorningRuntime {
   constructor(electron, { getService, getWindow, storageBusy, send, testMode = false }) {
@@ -10,6 +15,14 @@ class MorningRuntime {
     this.onResume = () => this.tick();
     this.startupError = '';
     this.scheduler = new Scheduler({ getService, storageBusy });
+    this.started = false;
+    this.onTrayOpen = () => this.show(backgroundState(this.getService().s).page);
+    this.onClose = (event) => {
+      if (!this.quitting && this.tray) {
+        event.preventDefault();
+        this.getWindow().hide();
+      }
+    };
   }
   show(page = 'morning') {
     const win = this.getWindow();
@@ -24,31 +37,27 @@ class MorningRuntime {
     const { app, Tray, Menu } = this.electron;
     const state = this.getService().s;
     const settings = state.settings;
-    const count = state.bots.filter(eligible).length + (state.org.secretary?.enabled ? 1 : 0);
-    const legacy = !legacyOwner(state) && settings.morningNewsEnabled;
-    const enabled = count > 0 || legacy;
+    const { count, enabled } = backgroundState(state);
     if (enabled && !this.tray) {
       this.tray = new Tray(path.join(__dirname, 'assets/icon.ico'));
-
+      this.tray.on('double-click', this.onTrayOpen);
+    } else if (!enabled && this.tray) {
+      this.tray.destroy();
+      this.tray = null;
+    }
+    if (this.tray) {
       this.tray.setContextMenu(
         Menu.buildFromTemplate([
-          {
-            label: count ? '查看员工产出' : '查看昨日晨报',
-            click: () => this.show(count ? 'inbox' : 'morning'),
-          },
+          { label: count ? '查看员工产出' : '查看昨日晨报', click: this.onTrayOpen },
           { label: '打开个人助手', click: () => this.show('today') },
           { type: 'separator' },
           { label: '退出（停止自动任务）', click: () => app.quit() },
         ]),
       );
-      this.tray.on('double-click', () => this.show(count ? 'inbox' : 'morning'));
-    } else if (!enabled && this.tray) {
-      this.tray.destroy();
-      this.tray = null;
+      this.tray.setToolTip(
+        count ? `个人助手 · ${count} 位员工在编` : '个人助手 · 每天08:00生成昨日晨报',
+      );
     }
-    this.tray?.setToolTip(
-      count ? `个人助手 · ${count} 位员工在编` : '个人助手 · 每天08:00生成昨日晨报',
-    );
     this.startupError = '';
     if (app.isPackaged && process.platform === 'win32') {
       try {
@@ -79,14 +88,12 @@ class MorningRuntime {
     };
   }
   start() {
-    if (this.testMode) return;
+    if (this.testMode || this.started) return;
+    this.started = true;
+    this.quitting = false;
     this.sync();
-    this.getWindow().on('close', (event) => {
-      if (!this.quitting && this.tray) {
-        event.preventDefault();
-        this.getWindow().hide();
-      }
-    });
+    this.boundWindow = this.getWindow();
+    this.boundWindow.on('close', this.onClose);
     this.electron.powerMonitor.on('resume', this.onResume);
     this.timer = setInterval(() => this.tick(), 30000);
     this.timer.unref();
@@ -144,11 +151,15 @@ class MorningRuntime {
   }
   stop() {
     this.quitting = true;
+    this.started = false;
+    this.boundWindow?.removeListener('close', this.onClose);
+    this.boundWindow = null;
     clearInterval(this.timer);
+    this.timer = null;
     this.electron.powerMonitor.removeListener('resume', this.onResume);
     this.tray?.destroy();
     this.tray = null;
   }
 }
 
-module.exports = { MorningRuntime };
+module.exports = { MorningRuntime, backgroundState };
