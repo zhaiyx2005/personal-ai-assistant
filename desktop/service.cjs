@@ -1217,7 +1217,18 @@ ${JSON.stringify(payload)}`,
       totalSources: this.s.sources.filter((x) => x.enabled).length,
     };
     this.s.runs.unshift(run);
-    this.s.runs = this.s.runs.slice(0, 60);
+    const referenced = new Set([
+      ...this.s.deliveries.map((x) => x.runId),
+      ...this.s.briefs.map((x) => x.runId),
+      ...this.s.bots.map((x) => x.run?.id),
+      ...this.controllers.keys(),
+    ]);
+    let daily = 0;
+    this.s.runs = this.s.runs.filter((r) => {
+      if (r.kind !== 'daily') return true;
+      const recent = ++daily <= 60;
+      return recent || r.status === 'running' || referenced.has(r.id);
+    });
     const controller = new AbortController();
     this.controllers.set(run.id, controller);
     this.changed();
