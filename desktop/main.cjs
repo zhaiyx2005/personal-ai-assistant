@@ -367,7 +367,11 @@ async function desktopAction(name, p) {
     case 'learn.pdf': {
       const subject = service.requireLearn(p.subjectId);
       const lesson = subject.lessons.find((x) => x.id === p.lessonId);
-      if (!lesson?.files?.htmlCompact) throw Error('先打开这节课再导出');
+      if (!lesson) throw Error('课程不存在');
+      if (!lesson.files?.htmlCompact || !lesson.files?.htmlLoose) {
+        await service.writeLessonFiles(subject, lesson);
+        service.changed();
+      }
       const render = async (source, target) => {
         const printer = new BrowserWindow({
           show: false,

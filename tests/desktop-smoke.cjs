@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { Store } = require('../desktop/store.cjs');
 const { Service } = require('../desktop/service.cjs');
 const learn = require('../desktop/learn.cjs');
-const { day, newTask, confirmTasks } = require('../desktop/core.cjs');
+const { day, newTask, confirmTasks, safeRestore } = require('../desktop/core.cjs');
 const { migratedNewsBot } = require('../desktop/office/org.cjs');
 const { morningWindow } = require('../desktop/morning-news.cjs');
 
@@ -186,6 +186,7 @@ async function run() {
     createdAt: new Date().toISOString(),
     payload: { items: store.state.newsMeta.morningReport.items },
   });
+  store.state = safeRestore(store.state, { currentState: store.state, dataRoot: store.folder });
   store.save();
   store.db.close();
   const env = { ...process.env, ASSISTANT_DATA_DIR: folder };
