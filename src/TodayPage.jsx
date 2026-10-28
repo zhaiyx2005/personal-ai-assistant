@@ -570,8 +570,11 @@ function NewsStrip() {
   const [reading, setReading] = useState(false);
   const meta = state.newsMeta || {};
   const news = state.news || [];
-  const list = news.filter((n) => n.region === region).slice(0, 16);
-  const total = news.filter((n) => n.region === region).length;
+  const regionNews = news.filter(
+    (n) => (['国内', '国际'].includes(n.region) ? n.region : '未分类') === region,
+  );
+  const list = regionNews.slice(0, 16);
+  const total = regionNews.length;
   const busy = pending['news.refresh'];
   const open = async (item) => {
     setDetail(item);
@@ -585,14 +588,14 @@ function NewsStrip() {
       <div className="section-heading">
         <h2>每日新闻</h2>
         <div className="news-tabs">
-          {['国内', '国际'].map((r) => (
+          {['国内', '国际', '未分类'].map((r) => (
             <button key={r} className={region === r ? 'active' : ''} onClick={() => setRegion(r)}>
               {r}
             </button>
           ))}
         </div>
         <span>
-          {meta.day === today() ? `${total} 条 · 官方来源` : '尚未更新'}
+          {meta.day === today() ? `${total} 条 · 已收录` : '尚未更新'}
           {meta.errors?.length ? ` · ${meta.errors.length} 个来源失败` : ''}
         </span>
         <button

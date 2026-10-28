@@ -1,4 +1,5 @@
 const { record } = require('./audit.cjs');
+const { newsRegion } = require('../news-region.cjs');
 const { currentExecution } = require('./context.cjs');
 const { id, clean, publicUrl } = require('../core.cjs');
 function atomic(service, mutate) {
@@ -73,7 +74,7 @@ function decide(service, p, handlers = {}) {
             source: clean(x.source, 100),
             day: d.day,
             deliveryId: d.id,
-            region: '国内',
+            region: newsRegion(x.region),
             fetchedAt: d.createdAt,
           };
         });

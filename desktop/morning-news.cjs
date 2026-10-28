@@ -1,4 +1,5 @@
 const { clean, id } = require('./core.cjs');
+const { newsRegion } = require('./news-region.cjs');
 const { cleanItemUrl } = require('./sources.cjs');
 
 const MORNING_CONTROLLER = 'morning-news';
@@ -54,7 +55,9 @@ function morningCandidates(results, window, settings, maxCandidates = 32) {
       id: id(),
       title,
       url,
-      source: clean(result.site_name || host, 100),
+      source: clean(result.site_name || result.source || host, 100),
+      sourceId: clean(result.sourceId, 100),
+      region: newsRegion(result.region),
       publishedAt: new Date(at).toISOString(),
       evidence,
     });
@@ -125,7 +128,7 @@ class MorningNews {
           const found = await svc.ai.search(query, signal);
           if (!Array.isArray(found.results)) throw Error('搜索服务未返回有效结果');
           successes++;
-          results.push(...found.results);
+          results.push(...found.results.map((x) => ({ ...x, region: '未分类' })));
         } catch (e) {
           signal.throwIfAborted();
           run.errors.push({ source: topic, message: clean(e.message, 300) });

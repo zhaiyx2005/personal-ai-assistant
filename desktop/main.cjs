@@ -718,6 +718,17 @@ app
             }
           }
           await jump('nav button', '今日');
+          if (process.argv.includes('--learn-check')) {
+            for (const [index, region] of ['国内', '国际', '未分类'].entries()) {
+              await jump('.news-tabs button', region);
+              if (
+                !(await win.webContents.executeJavaScript(
+                  `document.querySelector('.news-grid')?.textContent.includes('分类验收${index}') === true`,
+                ))
+              )
+                throw Error(`新闻分类不可见：${region}`);
+            }
+          }
           if (process.argv.includes('--asr-check')) {
             const started = Date.now();
             const asr = await media.tempJob((dir) =>
@@ -808,7 +819,7 @@ app
             path.join(folder, 'page-ledger-narrow.png'),
             (await win.webContents.capturePage()).toPNG(),
           );
-          for (const page of ['收件箱', '团队']) {
+          for (const page of ['收件箱', '团队', '今日']) {
             await win.webContents.executeJavaScript(
               `document.querySelector('[aria-label="打开导航"]').click()`,
             );
@@ -817,11 +828,15 @@ app
               `({width:innerWidth,scroll:document.documentElement.scrollWidth})`,
             );
             if (width.width !== 390 || width.scroll > width.width)
-              throw Error('新页窄屏溢出：' + page);
+              throw Error('页面窄屏溢出：' + page);
             fs.writeFileSync(
               path.join(
                 folder,
-                page === '收件箱' ? 'page-inbox-narrow.png' : 'page-team-narrow.png',
+                page === '收件箱'
+                  ? 'page-inbox-narrow.png'
+                  : page === '团队'
+                    ? 'page-team-narrow.png'
+                    : 'page-today-narrow.png',
               ),
               (await win.webContents.capturePage()).toPNG(),
             );

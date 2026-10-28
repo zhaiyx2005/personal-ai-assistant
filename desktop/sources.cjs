@@ -1,4 +1,5 @@
 const { JSDOM } = require('jsdom');
+const { newsRegion } = require('./news-region.cjs');
 const { Readability } = require('@mozilla/readability');
 const Parser = require('rss-parser');
 const dns = require('node:dns/promises');
@@ -143,7 +144,7 @@ async function discoverNews(source, signal) {
       url,
       sourceId: source.id,
       source: source.name,
-      region: source.region === '国际' ? '国际' : '国内',
+      region: newsRegion(source.region),
       publishedAt: Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null,
       evidence: clean(
         x.contentSnippet || textFromHtml(x.content || x.description || '', url).body,

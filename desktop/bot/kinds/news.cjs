@@ -40,7 +40,9 @@ const news = {
                 ).map((x) => ({ ...x, date: x.publishedAt, content: x.evidence })),
               };
         if (!Array.isArray(found.results)) throw Error('来源未返回有效结果');
-        results.push(...found.results);
+        results.push(
+          ...found.results.map((x) => (source.type === 'search' ? { ...x, region: '未分类' } : x)),
+        );
         successes++;
       } catch (error) {
         ctx.signal.throwIfAborted();

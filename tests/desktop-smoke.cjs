@@ -22,6 +22,14 @@ async function run() {
   store.state.sources = [];
   store.state.newsSources = [];
   store.state.newsMeta.day = day();
+  store.state.news = ['国内', '国际', undefined].map((region, index) => ({
+    id: `region-${index}`,
+    title: `分类验收${index}`,
+    region,
+    url: `https://fixture.test/region-${index}`,
+    day: day(),
+    source: '隔离分类样例',
+  }));
   const window = morningWindow();
   store.state.newsMeta.morningReport = {
     day: window.today,
