@@ -107,10 +107,10 @@ class MorningNews {
     };
     this.meta.morningRun = run;
     svc.controllers.set(MORNING_CONTROLLER, controller);
-    svc.changed();
     const timer = setTimeout(() => controller.abort('timeout'), 600000);
     const signal = controller.signal;
     try {
+      svc.changed();
       if (!svc.ai.getKey()) throw Error('请先在设置中配置 DeepSeek API Key，才能搜索并生成晨报');
       const topics = svc.s.settings.morningNewsTopics || [];
       if (!topics.length) throw Error('请至少填写一个晨报搜索主题');

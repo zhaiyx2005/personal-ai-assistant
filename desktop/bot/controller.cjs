@@ -100,7 +100,6 @@ class BotController {
     svc.s.runs.unshift(run);
     const abort = new AbortController();
     svc.controllers.set(`bot:${b.id}`, abort);
-    svc.changed();
     const timer = setTimeout(() => abort.abort('timeout'), this.timeoutMs);
     const gate = new Gate(svc),
       signal = abort.signal;
@@ -123,6 +122,7 @@ class BotController {
       }
     };
     try {
+      svc.changed();
       const delivery = await gate.runAs(b.id, run, async () => {
         const candidates = await step(0, () => this.kind.collect(spec, ctx));
         const filtered = await step(1, () => this.kind.filter(candidates, ctx));

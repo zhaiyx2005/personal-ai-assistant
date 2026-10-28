@@ -25,7 +25,6 @@ async function runOffice(
   const abort = new AbortController();
   service.controllers.set(key, abort);
   service.s.runs.unshift(run);
-  service.changed();
   let live = true;
   const assertLive = () => {
     if (!live || abort.signal.aborted || run.status !== 'running' || !service.s.runs.includes(run))
@@ -33,6 +32,7 @@ async function runOffice(
   };
   const timer = setTimeout(() => abort.abort('timeout'), timeoutMs);
   try {
+    service.changed();
     const output = await withExecution(
       { actor, runId: run.id, perRun, action: `${actor}.generate`, assertLive },
       () => bounded(() => work(abort.signal, run), abort.signal),
@@ -74,6 +74,7 @@ async function runOffice(
   } finally {
     live = false;
     clearTimeout(timer);
+    service.controllers.delete(key);
     run.finishedAt = now().toISOString();
     const rows = service.store.ledger?.() || service.store.usage?.(billingMonth(now())).rows || [];
     run.cost =
@@ -83,7 +84,6 @@ async function runOffice(
           (sum, x) => sum + Math.round((x.status === 'reserved' ? x.reserved : x.cost) * 1e6),
           0,
         ) / 1e6;
-    service.controllers.delete(key);
     service.changed();
   }
 }

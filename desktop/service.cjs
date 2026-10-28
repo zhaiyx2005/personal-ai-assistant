@@ -1231,12 +1231,26 @@ ${JSON.stringify(payload)}`,
     });
     const controller = new AbortController();
     this.controllers.set(run.id, controller);
-    this.changed();
+    try {
+      this.changed();
+    } catch (error) {
+      run.status = 'failed';
+      run.message = clean(error.message, 500);
+      run.finishedAt = new Date().toISOString();
+      this.controllers.delete(run.id);
+      this.changed();
+      throw error;
+    }
     this.refresh(run, controller).catch((e) => {
       run.status = 'failed';
       run.message = clean(e.message, 500);
+      run.finishedAt ||= new Date().toISOString();
       this.controllers.delete(run.id);
-      this.changed();
+      try {
+        this.changed();
+      } catch (error) {
+        this.notify({ type: 'save-error', message: clean(error.message, 300) });
+      }
     });
     return run;
   }
