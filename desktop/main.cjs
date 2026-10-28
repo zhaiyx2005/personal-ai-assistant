@@ -1,3 +1,4 @@
+const { retainedBudget } = require('./office/restore.cjs');
 const { assertAction, fromRenderer } = require('./contracts.cjs');
 const {
   app,
@@ -436,8 +437,11 @@ async function desktopAction(name, p) {
       if (r.canceled) return null;
       const file = r.filePaths[0];
       if (fs.statSync(file).size > 30_000_000) throw Error('备份超过30MB');
+      store.syncMonth();
       const originalState = JSON.stringify(store.state);
-      const restored = safeRestore(JSON.parse(fs.readFileSync(file, 'utf8')), {
+      const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const keepWallets = retainedBudget(store.state, backup);
+      const restored = safeRestore(backup, {
         currentState: store.state,
         dataRoot: store.folder,
       });
@@ -447,7 +451,7 @@ async function desktopAction(name, p) {
         defaultId: 0,
         cancelId: 0,
         message: '恢复将替换当前资料、任务和求职记录。',
-        detail: `恢复后月度上限为 ¥${restored.org.budgetTotal.toFixed(2)}，本月已花和预留沿用本机账本。旧月额度将按此配置应用于当前月，不带入旧结转。余额需重新获取，恢复的员工需重新确认后运行。当前数据库保留自动备份，密钥和登录不变。`,
+        detail: `恢复后月度上限为 ¥${restored.org.budgetTotal.toFixed(2)}，本月已花和预留沿用本机账本。旧月额度将按此配置应用于当前月，不带入旧结转。余额需重新获取，恢复的员工需重新确认后运行。当前数据库保留自动备份，密钥和登录不变。本机已完成审批及其生效记录保留，不重新执行。${keepWallets ? '备份缺少本机后来完成的财政或发薪决定，本次保留当前组织预算及钱包分配。' : '本次使用预览的备份预算配置。'}学习文件绝对路径缓存会清除，课程可在当前目录本地重建。`,
       });
       if (confirm.response !== 1) return null;
       if (

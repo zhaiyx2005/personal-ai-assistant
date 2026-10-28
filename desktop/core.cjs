@@ -1,3 +1,4 @@
+const { retainedBudget, reconcile } = require('./office/restore.cjs');
 const { validateSubject, materialPath } = require('./learning-paths.cjs');
 const nodePath = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -445,9 +446,13 @@ function safeRestore(data, { currentState, now = new Date(), dataRoot } = {}) {
   s.profile = migrated.profile;
   s.settings = validateSettings(migrated.settings, s.settings);
   s.settings.lastDay = '';
+  s.bots = structuredClone(migrated.bots);
+  s.runs = structuredClone(migrated.runs);
+  s.newsMeta = structuredClone(migrated.newsMeta);
+  reconcile(s, currentState, migrated);
   s.org = mergeOrg(
-    migrated.org,
-    migrated.bots.map((bot) => bot.id),
+    retainedBudget(currentState, migrated) ? currentState.org : migrated.org,
+    s.bots.map((bot) => bot.id),
   );
   const month = billingMonth(now);
   if (s.org.month !== month) s.org.carryOver = {};
@@ -459,16 +464,13 @@ function safeRestore(data, { currentState, now = new Date(), dataRoot } = {}) {
   s.org.balancePendingIds = [];
   s.org.realBalanceError = '备份恢复后余额待重新获取';
   s.settings.monthlyBudget = s.org.budgetTotal;
-  s.bots = structuredClone(migrated.bots);
   for (const bot of s.bots) {
     if (['active', 'probation'].includes(bot.status)) bot.status = 'paused';
     bot.restoreNeedsApproval = true;
     bot.revision = id();
     if (bot.run?.status === 'running') bot.run.status = 'interrupted';
   }
-  s.runs = structuredClone(migrated.runs);
   for (const run of s.runs) if (run.status === 'running') run.status = 'interrupted';
-  s.newsMeta = structuredClone(migrated.newsMeta);
   if (s.newsMeta.morningRun?.status === 'running') s.newsMeta.morningRun.status = 'interrupted';
   // Local terminal decisions remain authoritative, never replaced by imported tokens.
   if (currentState) {
