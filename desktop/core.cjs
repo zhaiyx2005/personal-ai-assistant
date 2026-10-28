@@ -1,3 +1,5 @@
+const { validateSubject, materialPath } = require('./learning-paths.cjs');
+const nodePath = require('node:path');
 const { randomUUID } = require('node:crypto');
 const {
   freshOrg,
@@ -412,7 +414,7 @@ function publicUrl(raw) {
     throw Error('不读取本地或内网链接');
   return u.href;
 }
-function safeRestore(data, { currentState, now = new Date() } = {}) {
+function safeRestore(data, { currentState, now = new Date(), dataRoot } = {}) {
   let migrated;
   try {
     migrated = migrateState(data);
@@ -430,6 +432,16 @@ function safeRestore(data, { currentState, now = new Date() } = {}) {
       t.minutes > 1440
     )
       throw Error('备份包含无效任务');
+  s.subjects = structuredClone(s.subjects);
+  for (const subject of s.subjects) {
+    validateSubject(subject);
+    if (dataRoot && subject.folder)
+      for (const material of subject.materials || [])
+        if (material.file)
+          materialPath(dataRoot, nodePath.join(dataRoot, subject.folder), material.file);
+    for (const lesson of subject.lessons || []) lesson.files = {};
+    for (const map of subject.maps || []) map.file = '';
+  }
   s.profile = migrated.profile;
   s.settings = validateSettings(migrated.settings, s.settings);
   s.settings.lastDay = '';

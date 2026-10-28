@@ -1,3 +1,4 @@
+const { learningPath, materialPath, validateSubject } = require('./learning-paths.cjs');
 const secretary = require('./office/secretary.cjs');
 const { Ledger } = require('./office/ledger.cjs');
 const finance = require('./office/finance.cjs');
@@ -798,10 +799,14 @@ ${materials}
       }
       case 'learn.lesson.generate': {
         const subject = this.requireLearn(p.subjectId);
-        if (!this.ai.getKey()) throw Error('请先在设置中配置 DeepSeek API Key');
         const date = day();
         const existing = subject.lessons.find((l) => l.date === date);
-        if (existing && !p.regenerate) return existing;
+        if (existing && !p.regenerate) {
+          await this.writeLessonFiles(subject, existing);
+          this.changed();
+          return existing;
+        }
+        if (!this.ai.getKey()) throw Error('请先在设置中配置 DeepSeek API Key');
         const index = existing
           ? existing.day
           : Math.max(0, ...subject.lessons.map((l) => l.day || 0)) + 1;
@@ -948,8 +953,8 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
         if (!lesson) throw Error('课程不存在');
         const mistakes = subject.mistakes.filter((m) => m.lessonId === lesson.id);
         const svg = learn.mapSvg(subject, lesson, mistakes);
-        const dir = lesson.files?.dir || this.learnDir(subject);
-        const file = await learn.writeText(
+        const dir = this.lessonDir(subject, lesson);
+        const file = await this.writeLearningText(
           path.join(dir, '源文件', `${lesson.code}-总结.svg`),
           svg,
         );
@@ -968,6 +973,11 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
         const subject = this.requireLearn(p.subjectId);
         const lesson = subject.lessons.find((l) => l.id === p.lessonId);
         if (!lesson) throw Error('课程不存在');
+        if (!lesson.files?.md) {
+          await this.writeLessonFiles(subject, lesson);
+          this.changed();
+        }
+        for (const file of Object.values(lesson.files || {})) if (file) this.learningPath(file);
         return lesson.files || {};
       }
       default:
@@ -982,11 +992,24 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
   learnDir(subject) {
     return learn.subjectDir(this.store.folder, subject);
   }
+  learningPath(file) {
+    return learningPath(this.store.folder, file);
+  }
+  lessonDir(subject, lesson) {
+    validateSubject({ ...subject, lessons: [lesson] });
+    if (!lesson.code || !lesson.date) throw Error('学习课程路径缺少编号或日期');
+    return this.learningPath(
+      path.join(this.learnDir(subject), '每日学习', `${lesson.code}-${lesson.date}`),
+    );
+  }
+  async writeLearningText(file, text) {
+    return learn.writeText(this.learningPath(file), text);
+  }
   async addMaterial(subject, { name, text, url = '', kind = '正文', license = '' }) {
     const dir = this.learnDir(subject);
     const key = id().slice(0, 8);
     const relative = path.join('源文件', `教材-${key}.txt`);
-    await learn.writeText(path.join(dir, relative), text);
+    await this.writeLearningText(path.join(dir, relative), text);
     const material = {
       id: id(),
       name: clean(name, 200) || `教材-${key}`,
@@ -1009,8 +1032,11 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
       if (used >= budget) break;
       let text;
       try {
-        text = await fs.readFile(path.join(dir, m.file), 'utf8');
-      } catch {
+        text = m.file
+          ? await fs.readFile(materialPath(this.store.folder, dir, m.file), 'utf8')
+          : m.excerpt || '';
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
         text = m.excerpt || '';
       }
       const slice = text.slice(0, Math.max(0, budget - used));
@@ -1024,27 +1050,29 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
   }
   async writeSubjectFiles(subject) {
     const dir = this.learnDir(subject);
-    await learn.writeText(
+    await this.writeLearningText(
       path.join(dir, '源文件', '知识清单.md'),
       learn.knowledgeToMarkdown(subject),
     );
-    await learn.writeText(path.join(dir, '源文件', '备考计划.md'), learn.planToMarkdown(subject));
+    await this.writeLearningText(
+      path.join(dir, '源文件', '备考计划.md'),
+      learn.planToMarkdown(subject),
+    );
     subject.folder = path.relative(this.store.folder, dir);
     return dir;
   }
   async writeLessonFiles(subject, lesson) {
-    const dir = this.learnDir(subject);
-    const dayDir = path.join(dir, '每日学习', `${lesson.code}-${lesson.date}`);
+    const dayDir = this.lessonDir(subject, lesson);
     const src = path.join(dayDir, '源文件');
-    const md = await learn.writeText(
+    const md = await this.writeLearningText(
       path.join(src, `${lesson.code}-课程.md`),
       learn.lessonToMarkdown(lesson, subject),
     );
-    const htmlCompact = await learn.writeText(
+    const htmlCompact = await this.writeLearningText(
       path.join(src, `${lesson.code}-紧凑.html`),
       learn.lessonToHtml(lesson, subject, 'compact'),
     );
-    const htmlLoose = await learn.writeText(
+    const htmlLoose = await this.writeLearningText(
       path.join(src, `${lesson.code}-宽松.html`),
       learn.lessonToHtml(lesson, subject, 'loose'),
     );
@@ -1060,15 +1088,13 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
     return lesson.files;
   }
   async writeLessonRecord(subject, lesson) {
-    const src = lesson.files?.md
-      ? path.dirname(lesson.files.md)
-      : path.join(this.learnDir(subject), '每日学习', `${lesson.code}-${lesson.date}`, '源文件');
+    const src = path.join(this.lessonDir(subject, lesson), '源文件');
     const body = {
       subject: subject.name,
       lesson,
       mistakes: subject.mistakes.filter((m) => m.lessonId === lesson.id),
     };
-    await learn.writeText(
+    await this.writeLearningText(
       path.join(src, `${lesson.code}-记录.json`),
       JSON.stringify(body, null, 2),
     );

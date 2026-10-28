@@ -373,6 +373,8 @@ async function desktopAction(name, p) {
           webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
         });
         try {
+          service.learningPath(source);
+          service.learningPath(target);
           await printer.loadFile(source);
           const pdf = await printer.webContents.printToPDF({
             printBackground: true,
@@ -403,10 +405,7 @@ async function desktopAction(name, p) {
       return { ok: true, dir };
     }
     case 'learn.openFile': {
-      const root = path.resolve(store.folder);
-      const target = path.resolve(String(p.path || ''));
-      if (target !== root && !target.startsWith(root + path.sep))
-        throw Error('只允许打开学习目录内的文件');
+      const target = service.learningPath(path.resolve(String(p.path || '')));
       if (!fs.existsSync(target)) throw Error('文件不存在，可能需要重新生成');
       const error = await shell.openPath(target);
       if (error) throw Error(error);
@@ -440,6 +439,7 @@ async function desktopAction(name, p) {
       const originalState = JSON.stringify(store.state);
       const restored = safeRestore(JSON.parse(fs.readFileSync(file, 'utf8')), {
         currentState: store.state,
+        dataRoot: store.folder,
       });
       const confirm = await dialog.showMessageBox(win, {
         type: 'question',

@@ -1,3 +1,4 @@
+const { validateSubject, learningPath } = require('./learning-paths.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const dns = require('node:dns/promises');
@@ -661,7 +662,11 @@ function slug(name) {
   );
 }
 function subjectDir(root, subject) {
-  return path.join(root, 'learning', `${slug(subject.name)}__${subject.id.slice(0, 8)}`);
+  validateSubject(subject);
+  return learningPath(
+    root,
+    path.join(root, 'learning', `${slug(subject.name)}__${subject.id.slice(0, 8)}`),
+  );
 }
 async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true });
