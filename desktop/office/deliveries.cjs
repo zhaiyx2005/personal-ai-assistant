@@ -1,3 +1,4 @@
+const { chooseReport } = require('./news-report.cjs');
 const { record } = require('./audit.cjs');
 const { newsRegion } = require('../news-region.cjs');
 const { currentExecution } = require('./context.cjs');
@@ -89,13 +90,20 @@ function decide(service, p, handlers = {}) {
           (bot) => bot.id === d.botId && bot.legacySource === 'morning-news' && bot.takeoverAt,
         );
         if (owner)
-          service.s.newsMeta.morningReport = {
-            ...structuredClone(d.payload),
-            day: d.day,
-            createdAt: d.createdAt,
-            deliveryId: d.id,
-            partial: run.status === 'partial',
-          };
+          service.s.newsMeta.morningReport = chooseReport(
+            service.s,
+            service.s.newsMeta.morningReport,
+            {
+              ...structuredClone(d.payload),
+              day: d.day,
+              createdAt: d.createdAt,
+              deliveryId: d.id,
+              botId: d.botId,
+              specVersion: d.specVersion,
+              runStartedAt: run.startedAt,
+              partial: run.status === 'partial',
+            },
+          );
       } else if (handlers[d.schema]) result = { ...result, ...handlers[d.schema](d) };
       else throw Error('该输出格式尚不支持采纳');
     }

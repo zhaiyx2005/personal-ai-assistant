@@ -1,3 +1,4 @@
+const { chooseReport } = require('./news-report.cjs');
 const financial = new Set(['salary.plan.v1', 'overtime.v1']);
 function retainedBudget(current, imported) {
   if (!current) return false;
@@ -62,7 +63,8 @@ function reconcile(state, current, imported) {
     ...state.news.filter((n) => !terminal.has(n.deliveryId) && !urls.has(n.url)),
   ];
   const report = current.newsMeta?.morningReport;
-  if (report?.deliveryId && accepted.has(report.deliveryId))
-    state.newsMeta.morningReport = structuredClone(report);
+  state.newsMeta.morningReport = structuredClone(
+    chooseReport(state, state.newsMeta.morningReport, report),
+  );
 }
 module.exports = { retainedBudget, reconcile };
