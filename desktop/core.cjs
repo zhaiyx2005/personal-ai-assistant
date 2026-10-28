@@ -455,7 +455,14 @@ function safeRestore(data, { currentState, now = new Date(), dataRoot } = {}) {
     s.bots.map((bot) => bot.id),
   );
   const month = billingMonth(now);
-  if (s.org.month !== month) s.org.carryOver = {};
+  if (s.org.month !== month) {
+    for (const [key, value] of Object.entries(s.org.carryOver)) {
+      const carried = Math.min(Math.round(value * 1e6), Math.round(s.org.wallets[key] * 1e6));
+      s.org.wallets[key] = (Math.round(s.org.wallets[key] * 1e6) - carried) / 1e6;
+      s.org.wallets.pool = (Math.round(s.org.wallets.pool * 1e6) + carried) / 1e6;
+    }
+    s.org.carryOver = {};
+  }
   s.org.month = month;
   s.org.secretary.enabled = false;
   s.org.realBalance = null;
@@ -465,6 +472,7 @@ function safeRestore(data, { currentState, now = new Date(), dataRoot } = {}) {
   s.org.realBalanceError = '备份恢复后余额待重新获取';
   s.settings.monthlyBudget = s.org.budgetTotal;
   for (const bot of s.bots) {
+    bot.salary = s.org.wallets[`bot:${bot.id}`] || 0;
     if (['active', 'probation'].includes(bot.status)) bot.status = 'paused';
     bot.restoreNeedsApproval = true;
     bot.revision = id();
