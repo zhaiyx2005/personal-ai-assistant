@@ -1165,17 +1165,22 @@ ${JSON.stringify(payload)}`,
         errors.length ? `新闻来源全部失败：${errors[0].message}` : '新闻来源没有返回条目',
       );
     }
+    const accepted = this.s.news.filter((x) => x.deliveryId);
     const seen = new Set();
+    const keys = (item) => [
+      item.title.replace(/\s+/g, '').toLowerCase(),
+      cleanItemUrl(item.url) || item.url,
+    ];
+    for (const item of accepted) for (const key of keys(item)) seen.add(key);
+    const keepOlder = this.s.news.filter((x) => !x.deliveryId && x.day !== day()).slice(0, 200);
     const merged = [];
-    for (const item of fresh) {
-      const key = item.title.replace(/\s+/g, '');
-      if (seen.has(key) || seen.has(item.url)) continue;
-      seen.add(key);
-      seen.add(item.url);
+    for (const item of [...fresh, ...keepOlder]) {
+      const itemKeys = keys(item);
+      if (itemKeys.some((key) => seen.has(key))) continue;
+      for (const key of itemKeys) seen.add(key);
       merged.push(item);
     }
-    const keepOlder = this.s.news.filter((x) => x.day !== day()).slice(0, 200);
-    this.s.news = [...merged, ...keepOlder].slice(0, 240);
+    this.s.news = [...accepted, ...merged.slice(0, 240)];
     meta.day = day();
     return this.changed();
   }
