@@ -172,7 +172,7 @@ class Service {
       case 'secretary.configure':
         return secretary.configure(this, p);
       case 'balance.refresh':
-        return this.balanceLedger.refresh();
+        return this.balanceLedger.refresh({ force: p.force === true });
       case 'salary.plan':
         return finance.plan(this, p);
       case 'overtime.request':

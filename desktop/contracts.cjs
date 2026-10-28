@@ -17,7 +17,7 @@ const ACTIONS = {
     effects: { reads: true, writes: true, spends: false, native: false },
     botAllow: false,
     neverBot: true,
-    params: {},
+    params: { force: 'boolean' },
   },
   'salary.plan': {
     effects: { reads: true, writes: true, spends: true, native: false },

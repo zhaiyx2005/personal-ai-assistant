@@ -14,14 +14,14 @@ class Ledger {
     });
     this.service.changed();
   }
-  refresh() {
+  refresh({ force = false } = {}) {
     const org = this.service.s.org,
       now = Number(this.now());
-    if (freshBalance(org, now) !== null)
-      return Promise.resolve({ balance: org.realBalance, cached: true });
     if (this.pending) return this.pending;
+    if (!force && freshBalance(org, now) !== null)
+      return Promise.resolve({ balance: org.realBalance, cached: true });
     const checked = Date.parse(org.realBalanceCheckedAt);
-    if (org.realBalanceError && now >= checked && now - checked < 60000)
+    if (!force && org.realBalanceError && now >= checked && now - checked < 60000)
       return Promise.resolve({ balance: null, error: org.realBalanceError, cached: true });
     this.pending = this.load().finally(() => {
       this.pending = null;

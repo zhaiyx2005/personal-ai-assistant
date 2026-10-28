@@ -73,3 +73,73 @@ test('余额获取前在途费用结算后仍扣除，快照边界与org版本�
   assert.deepEqual(reopened.state.org.balancePendingIds, [key]);
   reopened.db.close();
 });
+
+test('手动查询绕过余额缓存并并发单飞，充值后下一轮调度恢复', async (t) => {
+  let calls = 0;
+  const { svc, ledger } = await fixture(t, async () => {
+    calls++;
+    await new Promise(setImmediate);
+    return new Response(
+      JSON.stringify({
+        is_available: true,
+        balance_infos: [{ currency: 'CNY', total_balance: '20.00' }],
+      }),
+    );
+  });
+  svc.balanceLedger = ledger;
+  Object.assign(svc.s.org, {
+    realBalance: 2,
+    realBalanceAt: new Date().toISOString(),
+    realBalanceError: '',
+  });
+  assert.equal((await ledger.refresh()).cached, true);
+  assert.equal(calls, 0);
+  let ticks = 0;
+  svc.morningNews.tick = async () => ticks++;
+  const scheduler = new (require('../desktop/bot/scheduler.cjs').Scheduler)({
+    getService: () => svc,
+  });
+  await scheduler.tick();
+  assert.equal(ticks, 0);
+  const results = await Promise.all([
+    svc.action('balance.refresh', { force: true }),
+    svc.action('balance.refresh', { force: true }),
+    ledger.refresh(),
+  ]);
+  assert.equal(calls, 1);
+  assert(results.every((x) => x.balance === 20 && !x.cached));
+  await scheduler.tick();
+  assert.equal(ticks, 1);
+  await assert.rejects(svc.action('balance.refresh', { force: 'true' }), /参数类型/);
+});
+test('手动查询可立即重试网络故障，并保留快照前在途费用保护', async (t) => {
+  let calls = 0;
+  const { store, svc, ledger } = await fixture(t, async () => {
+    calls++;
+    throw Error('断网');
+  });
+  const pending = store.reserve('查询前在途', 0.08);
+  Object.assign(svc.s.org, {
+    realBalance: 10,
+    realBalanceAt: new Date().toISOString(),
+    realBalanceError: '',
+  });
+  assert((await ledger.refresh({ force: true })).error);
+  assert.equal(svc.s.org.realBalance, null);
+  await ledger.refresh();
+  assert.equal(calls, 1);
+  ledger.fetcher = async () => {
+    calls++;
+    return new Response(
+      JSON.stringify({
+        is_available: true,
+        balance_infos: [{ currency: 'CNY', total_balance: '0.10' }],
+      }),
+    );
+  };
+  await ledger.refresh({ force: true });
+  assert.equal(calls, 2);
+  assert(svc.s.org.balancePendingIds.includes(pending));
+  store.settle(pending, 0.08);
+  assert.throws(() => store.reserve('查询后不能超支', 0.03), /账户余额/);
+});

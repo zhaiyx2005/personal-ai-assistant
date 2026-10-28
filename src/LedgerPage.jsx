@@ -130,7 +130,10 @@ export function LedgerPage() {
         </section>
         <section>
           <span>DeepSeek账户余额</span>
-          <Button busy={pending['balance.refresh']} onClick={() => act('balance.refresh')}>
+          <Button
+            busy={pending['balance.refresh']}
+            onClick={() => act('balance.refresh', { force: true })}
+          >
             查询余额
           </Button>
           <strong className={balance === null ? 'balance-unknown' : 'num'}>
