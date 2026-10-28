@@ -3,6 +3,7 @@ const { runOffice } = require('./runtime.cjs');
 const { billingMonth } = require('./org.cjs');
 const micros = (n) => Math.round(n * 1e6);
 function validatePlan(service, p, model = false) {
+  service.store.syncMonth?.();
   const org = service.s.org,
     allowed = new Set([...Object.keys(org.wallets), ...service.s.bots.map((b) => 'bot:' + b.id)]);
   if (
@@ -61,6 +62,7 @@ async function plan(service, p) {
   );
 }
 function acceptPlan(service, d) {
+  service.store.syncMonth?.();
   const p = d.payload,
     org = service.s.org;
   if (
@@ -79,6 +81,7 @@ function acceptPlan(service, d) {
   return { allocated: true, orgVersion: org.version };
 }
 async function overtime(service, p) {
+  service.store.syncMonth?.();
   const bot = service.requireItem('bots', p.botId),
     month = billingMonth();
   if (!['active', 'probation'].includes(bot.status) || bot.restoreNeedsApproval)
@@ -113,6 +116,7 @@ async function overtime(service, p) {
   );
 }
 function acceptOvertime(service, d) {
+  service.store.syncMonth?.();
   const p = d.payload,
     bot = service.requireItem('bots', p.botId),
     reserve = service.s.org.wallets.reserve;

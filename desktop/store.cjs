@@ -168,8 +168,36 @@ class Store {
     for (const bot of this.state.bots)
       if (`bot:${bot.id}` in org.wallets) bot.salary = org.wallets[`bot:${bot.id}`];
   }
+  syncMonth(now = new Date()) {
+    const org = this.state.org;
+    if (org.month === billingMonth(now)) return false;
+    const original = Object.getOwnPropertyDescriptors(org);
+    const wallets = org.wallets,
+      walletProps = Object.getOwnPropertyDescriptors(wallets);
+    const salaries = this.state.bots.map((bot) => [
+      bot,
+      Object.getOwnPropertyDescriptor(bot, 'salary'),
+    ]);
+    try {
+      this.ensureMonth(now);
+      this.save();
+      return true;
+    } catch (error) {
+      for (const key of Reflect.ownKeys(org)) if (!Object.hasOwn(original, key)) delete org[key];
+      Object.defineProperties(org, original);
+      for (const key of Reflect.ownKeys(wallets))
+        if (!Object.hasOwn(walletProps, key)) delete wallets[key];
+      Object.defineProperties(wallets, walletProps);
+      for (const [bot, salary] of salaries) {
+        if (salary) Object.defineProperty(bot, 'salary', salary);
+        else delete bot.salary;
+      }
+      throw error;
+    }
+  }
   setBudget(value) {
     if (!Number.isFinite(value) || value < 0 || value > 50) throw Error('月预算须为0至50元');
+    this.syncMonth();
     value = micros(value) / 1e6;
     const org = this.state.org;
     let reduction = Math.max(0, micros(org.budgetTotal) - micros(value));
@@ -205,9 +233,7 @@ class Store {
   }
   reserve(kind, amount, options = {}) {
     if (!Number.isFinite(amount) || amount < 0) throw Error('预留金额无效');
-    const previousMonth = this.state.org.month;
-    this.ensureMonth();
-    if (previousMonth !== this.state.org.month) this.save();
+    this.syncMonth();
     const ctx = resolveExecution(this.state, options);
     const org = this.state.org,
       quota = org.wallets[ctx.wallet];

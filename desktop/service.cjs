@@ -97,6 +97,7 @@ class Service {
     if (this.progressDirty) return this.changed();
   }
   snapshot() {
+    this.store.syncMonth?.();
     if (rollover(this.s)) this.store.save();
     return {
       ...this.store.view(),
@@ -152,6 +153,7 @@ class Service {
       async () => {
         try {
           assertAction(name, p);
+          this.store.syncMonth?.();
           return await this.#dispatch(name, p);
         } catch (error) {
           if (

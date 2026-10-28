@@ -44,6 +44,7 @@ function save(service, p) {
   });
 }
 function approve(service, p) {
+  service.store.syncMonth?.();
   const bot = requireBot(service, p);
   if (!['read', 'propose'].includes(p.permissions))
     throw Error('E_PERM_WRITE_DISABLED: 本期只能授予只读或提议');
