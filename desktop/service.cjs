@@ -658,23 +658,26 @@ class Service {
       case 'learn.subject.save': {
         const existing = this.s.subjects.find((x) => x.id === p.id);
         if (existing) {
+          const updated = structuredClone(existing);
+          updated.folder ||= path.relative(this.store.folder, this.learnDir(existing));
           if (typeof p.name === 'string') {
             const name = clean(p.name, 120);
             if (!name) throw Error('请填写科目名称');
-            existing.name = name;
+            updated.name = name;
           }
-          if (learn.MODES.includes(p.mode)) existing.mode = p.mode;
-          if (learn.LEVELS.includes(p.level)) existing.level = p.level;
-          if (p.examDate !== undefined) existing.examDate = validDay(p.examDate) ? p.examDate : '';
+          if (learn.MODES.includes(p.mode)) updated.mode = p.mode;
+          if (learn.LEVELS.includes(p.level)) updated.level = p.level;
+          if (p.examDate !== undefined) updated.examDate = validDay(p.examDate) ? p.examDate : '';
           for (const [k, max] of [
             ['goal', 2000],
             ['notes', 4000],
           ])
-            if (typeof p[k] === 'string') existing[k] = clean(p[k], max);
+            if (typeof p[k] === 'string') updated[k] = clean(p[k], max);
           if (p.dailyMinutes !== undefined)
-            existing.dailyMinutes = Math.round(bounded(p.dailyMinutes, 20, 480, 90));
-          if (existing.folder) await this.writeSubjectFiles(existing);
-          return { ...this.changed(), subjectId: existing.id };
+            updated.dailyMinutes = Math.round(bounded(p.dailyMinutes, 20, 480, 90));
+          await this.writeSubjectFiles(updated);
+          atomic(this, () => Object.assign(existing, updated));
+          return { ...this.snapshot(), subjectId: existing.id };
         }
         const subject = learn.newSubject(p);
         this.s.subjects.push(subject);
@@ -1026,17 +1029,45 @@ mastery 只能针对上面列出的知识点编号，status 只能是 已掌握/
     subject.materials.push(material);
     return material;
   }
-  async readMaterials(subject, budget) {
+  async readMaterialText(subject, file) {
     const dir = this.learnDir(subject);
+    const primary = materialPath(this.store.folder, dir, file);
+    try {
+      return await fs.readFile(primary, 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const candidates = [];
+      for (const entry of await fs.readdir(path.join(this.store.folder, 'learning'), {
+        withFileTypes: true,
+      })) {
+        if (!entry.name.endsWith(`__${subject.id.slice(0, 8)}`)) continue;
+        const candidate = materialPath(
+          this.store.folder,
+          path.join(this.store.folder, 'learning', entry.name),
+          file,
+        );
+        if (candidate === primary) continue;
+        try {
+          if ((await fs.stat(candidate)).isFile()) candidates.push(candidate);
+        } catch (missing) {
+          if (missing.code !== 'ENOENT') throw missing;
+        }
+      }
+      if (candidates.length > 1)
+        throw Error('发现多个旧版教材文件，请核对学习目录后重试', { cause: error });
+      if (candidates.length === 1) return fs.readFile(candidates[0], 'utf8');
+      throw error;
+    }
+  }
+  async readMaterials(subject, budget) {
+    this.learnDir(subject);
     const parts = [];
     let used = 0;
     for (const m of subject.materials) {
       if (used >= budget) break;
       let text;
       try {
-        text = m.file
-          ? await fs.readFile(materialPath(this.store.folder, dir, m.file), 'utf8')
-          : m.excerpt || '';
+        text = m.file ? await this.readMaterialText(subject, m.file) : m.excerpt || '';
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
         text = m.excerpt || '';

@@ -663,10 +663,9 @@ function slug(name) {
 }
 function subjectDir(root, subject) {
   validateSubject(subject);
-  return learningPath(
-    root,
-    path.join(root, 'learning', `${slug(subject.name)}__${subject.id.slice(0, 8)}`),
-  );
+  const relative =
+    subject.folder || path.join('learning', `${slug(subject.name)}__${subject.id.slice(0, 8)}`);
+  return learningPath(root, path.join(root, ...relative.split(/[\\/]/)));
 }
 async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true });
