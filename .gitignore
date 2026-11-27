@@ -12,3 +12,6 @@ work/
 vendor/*.exe
 # 设计稿打包是 png 的冗余副本，png 本身保留
 outputs/**/*.zip
+
+# 工作区记忆与本地缓存，不入库
+.workbuddy/
